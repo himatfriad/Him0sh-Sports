@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+    --font-display: "Barlow Condensed", "IBM Plex Sans Arabic", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: #f1f5f9;
+    color: #0f172a;
+  }
+
+  html.dark,
+  html.dark body,
+  html.dark #root {
+    background-color: #070b12;
+    color: #f1f5f9;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.broadcast-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.broadcast-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.broadcast-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 2px;
+}
+
+@keyframes ticker-ltr {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ticker-rtl {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(50%, 0, 0);
+  }
+}
+
+.animate-ticker-ltr {
+  animation: ticker-ltr 55s linear infinite;
+}
+
+.animate-ticker-rtl {
+  animation: ticker-rtl 55s linear infinite;
+}
+
+.ticker-container:hover .animate-ticker-ltr,
+.ticker-container:hover .animate-ticker-rtl {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

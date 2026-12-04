@@ -1,0 +1,6 @@
+{
+  "name": "Kurdish Football 24/7 Live Broadcast",
+  "description": "24/7 16:9 landscape live football broadcast screen with 1-minute league rotation, standings, live matches, fixtures, news, and player transfers powered by API-Football.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
