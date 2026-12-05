@@ -7,6 +7,7 @@ import type {
   PlayerStatItem,
   TransferItem,
 } from '../types/football.ts';
+import { ChannelWatermark } from './ChannelWatermark.tsx';
 
 interface BottomBroadcastTickerProps {
   leagueName: string;
@@ -20,6 +21,9 @@ interface BottomBroadcastTickerProps {
   topScorers: PlayerStatItem[];
   lang: 'ckb' | 'en';
   theme: LeagueTheme;
+  clockStr?: string;
+  showBrandClock?: boolean;
+  onOpenSettings?: () => void;
 }
 
 interface TickerEntry {
@@ -61,6 +65,9 @@ export function BottomBroadcastTicker({
   topScorers,
   lang,
   theme,
+  clockStr,
+  showBrandClock = false,
+  onOpenSettings,
 }: BottomBroadcastTickerProps) {
   const entries = useMemo<TickerEntry[]>(() => {
     const matchItems: TickerEntry[] = [];
@@ -171,7 +178,6 @@ export function BottomBroadcastTicker({
       });
     });
 
-    // Interleave all 4 categories smoothly so Matches, Players, Transfers, and Football News rotate naturally
     const interleaved: TickerEntry[] = [];
     const maxLen = Math.max(
       matchItems.length,
@@ -193,8 +199,8 @@ export function BottomBroadcastTicker({
         accent: theme.primary,
         text:
           lang === 'ckb'
-            ? `پەخشی 24 کاتژمێریی ${leagueName} — هەموو زانیاری یاری و یاریزانان نوێ دەکرێنەوە`
-            : `${leagueName} 24/7 Live Broadcast — Match & player updates sync automatically`,
+            ? `پەخشی 24 کاتژمێریی ${leagueName} — هەموو زانیاری یاری، یاریزان و گواستنەوەکان نوێ دەکرێنەوە`
+            : `${leagueName} 24/7 Live Broadcast — Match, player, injury & transfer updates sync automatically`,
       });
     }
 
@@ -218,45 +224,71 @@ export function BottomBroadcastTicker({
 
   return (
     <footer
-      dir={lang === 'ckb' ? 'rtl' : 'ltr'}
-      className="shrink-0 h-10 bg-white dark:bg-[#0A0F1A] border-t flex items-center overflow-hidden ticker-container"
+      dir="ltr"
+      className="shrink-0 h-12 bg-white dark:bg-[#0A0F1A] border-t-2 flex items-center overflow-hidden ticker-container"
       style={{ borderColor: theme.borderAccent }}
     >
-      {/* Fixed Label: ONLY "هەواڵ" / "News" */}
-      <div
-        className="h-full px-4 flex items-center gap-2 shrink-0 border-e border-slate-200 dark:border-slate-800/80 z-10"
-        style={{ backgroundColor: theme.surfaceTint }}
-      >
-        <span
-          className="w-2 h-2 rounded-sm shrink-0"
-          style={{ backgroundColor: theme.primary }}
-        />
-        <span className="text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap">
-          {lang === 'ckb' ? 'هەواڵ' : 'News'}
-        </span>
-      </div>
-
-      {/* Scrolling Marquee: Matches, Players, Transfers & Football News */}
-      <div className="flex-1 min-w-0 overflow-hidden relative flex items-center">
-        <div className={`flex items-center whitespace-nowrap ${animClass}`}>
-          {[0, 1].map((dup) => (
-            <div key={dup} className="flex items-center gap-6 px-4 shrink-0">
-              {entries.map((entry) => (
-                <span key={`${dup}-${entry.id}`} className="inline-flex items-center gap-2 text-xs">
-                  <span
-                    className="font-semibold shrink-0"
-                    style={{ color: entry.accent === theme.secondary ? theme.primary : entry.accent }}
-                  >
-                    [{entry.category}]
-                  </span>
-                  <span className="text-slate-800 dark:text-slate-200">{entry.text}</span>
-                  <span className="text-slate-400 dark:text-slate-600 mx-1" aria-hidden="true">
-                    ◆
-                  </span>
-                </span>
-              ))}
+      {/* BOTTOM-LEFT: YouTube Logo (360° self-spin + HIM0SH reveal, click = Settings) + Live Clock (e.g. 4:34 PM) */}
+      {showBrandClock && (
+        <div className="h-full px-3 flex items-center gap-2.5 shrink-0 border-e border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#080D17] z-20">
+          <ChannelWatermark
+            theme={theme}
+            compact
+            onOpenSettings={onOpenSettings}
+            lang={lang}
+          />
+          {clockStr && (
+            <div
+              dir="ltr"
+              className="font-mono-tabular text-sm font-extrabold text-slate-900 dark:text-white whitespace-nowrap tracking-tight"
+            >
+              {clockStr}
             </div>
-          ))}
+          )}
+        </div>
+      )}
+
+      {/* NEWS TICKER REGION (RTL label on right edge when Kurdish) */}
+      <div
+        dir={lang === 'ckb' ? 'rtl' : 'ltr'}
+        className="flex-1 min-w-0 h-full flex items-center overflow-hidden"
+      >
+        {/* Fixed Label: "هەواڵ |" */}
+        <div
+          className="h-full px-4 flex items-center gap-2 shrink-0 border-e border-slate-200 dark:border-slate-800/80 z-10"
+          style={{ backgroundColor: theme.surfaceTint }}
+        >
+          <span
+            className="w-2 h-2 rounded-sm shrink-0"
+            style={{ backgroundColor: theme.primary }}
+          />
+          <span className="text-sm font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
+            {lang === 'ckb' ? 'هەواڵ' : 'News'}
+          </span>
+        </div>
+
+        {/* Scrolling Marquee */}
+        <div className="flex-1 min-w-0 overflow-hidden relative flex items-center">
+          <div className={`flex items-center whitespace-nowrap ${animClass}`}>
+            {[0, 1].map((dup) => (
+              <div key={dup} className="flex items-center gap-6 px-4 shrink-0">
+                {entries.map((entry) => (
+                  <span key={`${dup}-${entry.id}`} className="inline-flex items-center gap-2 text-xs xl:text-[13px]">
+                    <span
+                      className="font-bold shrink-0"
+                      style={{ color: entry.accent === theme.secondary ? theme.primary : entry.accent }}
+                    >
+                      [{entry.category}]
+                    </span>
+                    <span className="text-slate-800 dark:text-slate-200 font-medium">{entry.text}</span>
+                    <span className="text-slate-400 dark:text-slate-600 mx-1" aria-hidden="true">
+                      ◆
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </footer>

@@ -151,7 +151,7 @@ export function ChannelWatermark({
                   compact ? 'text-[13px]' : 'text-[15px]'
                 }`}
               >
-                Him0sh
+                HIM0SH
               </span>
             </motion.div>
           </motion.div>

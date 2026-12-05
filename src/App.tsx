@@ -29,6 +29,7 @@ import type {
 } from './types/football.ts';
 import { TeamLogo } from './components/TeamLogo.tsx';
 import { StandingsPanel } from './components/StandingsPanel.tsx';
+import { LeftShowcasePanel } from './components/LeftShowcasePanel.tsx';
 import { CenterMatchesStage } from './components/CenterMatchesStage.tsx';
 import { RightStatsPanel } from './components/RightStatsPanel.tsx';
 import { BottomBroadcastTicker } from './components/BottomBroadcastTicker.tsx';
@@ -420,9 +421,8 @@ export default function App() {
   );
 
   const clockStr = new Intl.DateTimeFormat('en-US', {
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
-    second: '2-digit',
     hour12: true,
   }).format(nowClock);
 
@@ -452,370 +452,387 @@ export default function App() {
             backgroundImage: `radial-gradient(ellipse at top center, ${activeTheme.surfaceTint}, transparent 55%)`,
           }}
         >
-          {/* TOP LEAGUE-THEMED BROADCAST HEADER */}
-          <header
-            dir="ltr"
-            className={`relative z-30 shrink-0 bg-white/95 dark:bg-[#0B101B]/95 border-b transition-colors duration-500 ${
-              isMobileMode ? 'px-2.5 py-2' : 'px-3.5 py-2'
-            }`}
-            style={{ borderColor: activeTheme.borderAccent }}
-          >
-            {isMobileMode ? (
-              <div className="flex flex-col gap-2">
-                {/* Top Row: Top-Left YouTube Logo + Top-Right Active League Title */}
-                <div className="w-full flex items-center justify-between gap-2">
-                  <ChannelWatermark
-                    theme={activeTheme}
-                    compact
-                    onOpenSettings={() => setManagerOpen(true)}
-                    lang={settings.lang}
-                  />
+          {isMobileMode ? (
+            <>
+              {/* MOBILE TOP HEADER */}
+              <header
+                dir="ltr"
+                className="relative z-30 shrink-0 bg-white/95 dark:bg-[#0B101B]/95 border-b px-2.5 py-2 transition-colors duration-500"
+                style={{ borderColor: activeTheme.borderAccent }}
+              >
+                <div className="flex flex-col gap-2">
+                  {/* Top Row: Top-Left YouTube Logo + Top-Right Active League Title */}
+                  <div className="w-full flex items-center justify-between gap-2">
+                    <ChannelWatermark
+                      theme={activeTheme}
+                      compact
+                      onOpenSettings={() => setManagerOpen(true)}
+                      lang={settings.lang}
+                    />
 
-                  {/* Active League Brand (Always Right-Aligned) */}
+                    {/* Active League Brand (Always Right-Aligned) */}
+                    <div
+                      dir={settings.lang === 'ckb' ? 'rtl' : 'ltr'}
+                      className="min-w-0 ml-auto overflow-hidden"
+                    >
+                      <AnimatePresence mode="wait">
+                        <motion.div
+                          key={activeLeague.id}
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 8 }}
+                          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                          className={`flex items-center gap-2 min-w-0 ${
+                            settings.lang === 'en' ? 'flex-row-reverse' : ''
+                          }`}
+                        >
+                          <motion.div
+                            initial={{ scale: 0.85, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{ duration: 0.28 }}
+                            className="p-1 rounded-xl border shrink-0 transition-colors duration-500"
+                            style={{
+                              backgroundColor: activeTheme.surfaceTint,
+                              borderColor: activeTheme.borderAccent,
+                            }}
+                          >
+                            <TeamLogo src={activeLeague.logo} name={activeLeague.nameEn} size="md" />
+                          </motion.div>
+                          <div className="min-w-0 text-right">
+                            <div
+                              className={`flex items-center gap-1.5 ${
+                                settings.lang === 'ckb' ? 'justify-start' : 'justify-end'
+                              }`}
+                            >
+                              <h1 className="font-bold text-slate-900 dark:text-white truncate text-sm max-w-[140px] sm:max-w-[220px]">
+                                {settings.lang === 'ckb' ? activeLeague.nameKu : activeLeague.nameEn}
+                              </h1>
+                              <span
+                                className="text-[11px] font-mono-tabular font-semibold shrink-0"
+                                style={{ color: activeTheme.primary }}
+                              >
+                                · 24/7
+                              </span>
+                            </div>
+                            <div
+                              className={`text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 ${
+                                settings.lang === 'ckb' ? 'justify-start' : 'justify-end'
+                              }`}
+                            >
+                              <span className="truncate max-w-[95px]">
+                                {settings.lang === 'ckb' ? nextLeague.nameKu : nextLeague.nameEn}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span
+                                className="font-mono-tabular font-bold"
+                                style={{ color: activeTheme.primary }}
+                              >
+                                {secondsLeft}s
+                              </span>
+                            </div>
+                          </div>
+                        </motion.div>
+                      </AnimatePresence>
+                    </div>
+                  </div>
+
+                  {/* Clock & Controls */}
                   <div
                     dir={settings.lang === 'ckb' ? 'rtl' : 'ltr'}
-                    className="min-w-0 ml-auto overflow-hidden"
+                    className="w-full flex items-center justify-between gap-1.5"
                   >
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={activeLeague.id}
-                        initial={{ opacity: 0, y: -8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 8 }}
-                        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                        className={`flex items-center gap-2 min-w-0 ${
-                          settings.lang === 'en' ? 'flex-row-reverse' : ''
-                        }`}
-                      >
-                        <motion.div
-                          initial={{ scale: 0.85, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          transition={{ duration: 0.28 }}
-                          className="p-1 rounded-xl border shrink-0 transition-colors duration-500"
-                          style={{
-                            backgroundColor: activeTheme.surfaceTint,
-                            borderColor: activeTheme.borderAccent,
-                          }}
-                        >
-                          <TeamLogo src={activeLeague.logo} name={activeLeague.nameEn} size="md" />
-                        </motion.div>
-                        <div className="min-w-0 text-right">
-                          <div
-                            className={`flex items-center gap-1.5 ${
-                              settings.lang === 'ckb' ? 'justify-start' : 'justify-end'
-                            }`}
-                          >
-                            <h1 className="font-bold text-slate-900 dark:text-white truncate text-sm max-w-[140px] sm:max-w-[220px]">
-                              {settings.lang === 'ckb' ? activeLeague.nameKu : activeLeague.nameEn}
-                            </h1>
-                            <span
-                              className="text-[11px] font-mono-tabular font-semibold shrink-0"
-                              style={{ color: activeTheme.primary }}
-                            >
-                              · 24/7
-                            </span>
-                          </div>
-                          <div
-                            className={`text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 ${
-                              settings.lang === 'ckb' ? 'justify-start' : 'justify-end'
-                            }`}
-                          >
-                            <span className="truncate max-w-[95px]">
-                              {settings.lang === 'ckb' ? nextLeague.nameKu : nextLeague.nameEn}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span
-                              className="font-mono-tabular font-bold"
-                              style={{ color: activeTheme.primary }}
-                            >
-                              {secondsLeft}s
-                            </span>
-                          </div>
-                        </div>
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
-                </div>
-
-                {/* Clock & Controls */}
-                <div
-                  dir={settings.lang === 'ckb' ? 'rtl' : 'ltr'}
-                  className="w-full flex items-center justify-between gap-1.5"
-                >
-                  <div
-                    dir="ltr"
-                    className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 font-mono-tabular text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap"
-                  >
-                    {clockStr}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <motion.button
-                      whileTap={{ scale: 0.92 }}
-                      type="button"
-                      onClick={() => setPaused((p) => !p)}
-                      title={paused ? 'Resume rotation' : 'Pause rotation'}
-                      className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
-                    >
-                      {paused ? (
-                        <Play className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
-                      ) : (
-                        <Pause className="w-4 h-4" />
-                      )}
-                    </motion.button>
-
-                    <motion.button
-                      whileTap={{ scale: 0.92 }}
-                      type="button"
-                      onClick={handleNextLeague}
-                      title={settings.lang === 'ckb' ? 'خولی دواتر' : 'Next League'}
-                      className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
-                    >
-                      <SkipForward className="w-4 h-4" />
-                    </motion.button>
-
-                    <motion.button
-                      whileTap={{ scale: 0.92 }}
-                      type="button"
-                      onClick={handleToggleFullscreen}
-                      title={settings.lang === 'ckb' ? 'شاشەی تەواو' : 'Toggle Fullscreen'}
-                      className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
-                    >
-                      {isFullscreen ? (
-                        <Minimize2 className="w-4 h-4" />
-                      ) : (
-                        <Maximize2 className="w-4 h-4" />
-                      )}
-                    </motion.button>
-                  </div>
-                </div>
-
-                {/* Single Centered League Queue Box (Mobile) */}
-                <div className="w-full pt-1 border-t border-slate-200 dark:border-slate-800/70">
-                  <TopLeagueQueueBox
-                    leagues={enabledLeagues}
-                    activeIndex={safeIndex}
-                    nextLeague={nextLeague}
-                    activeTheme={activeTheme}
-                    secondsLeft={secondsLeft}
-                    progressFraction={progressFraction}
-                    lang={settings.lang}
-                    onSelectLeague={handleSelectLeague}
-                    compact
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-wrap lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3">
-                {/* LEFT GROUP: Top-Left YouTube Logo (Opens Settings) + Clock & Controls */}
-                <div className="flex items-center gap-2.5 shrink-0 justify-self-start">
-                  <ChannelWatermark
-                    theme={activeTheme}
-                    onOpenSettings={() => setManagerOpen(true)}
-                    lang={settings.lang}
-                  />
-
-                  <div className="flex items-center shrink-0 gap-2">
-                    <motion.button
-                      whileTap={{ scale: 0.92 }}
-                      type="button"
-                      onClick={handleToggleFullscreen}
-                      title={settings.lang === 'ckb' ? 'شاشەی تەواو' : 'Toggle Fullscreen'}
-                      className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
-                    >
-                      {isFullscreen ? (
-                        <Minimize2 className="w-4 h-4" />
-                      ) : (
-                        <Maximize2 className="w-4 h-4" />
-                      )}
-                    </motion.button>
-
-                    <motion.button
-                      whileTap={{ scale: 0.92 }}
-                      type="button"
-                      onClick={handleNextLeague}
-                      title={settings.lang === 'ckb' ? 'خولی دواتر' : 'Next League'}
-                      className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
-                    >
-                      <SkipForward className="w-4 h-4" />
-                    </motion.button>
-
-                    <motion.button
-                      whileTap={{ scale: 0.92 }}
-                      type="button"
-                      onClick={() => setPaused((p) => !p)}
-                      title={paused ? 'Resume rotation' : 'Pause rotation'}
-                      className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
-                    >
-                      {paused ? (
-                        <Play className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
-                      ) : (
-                        <Pause className="w-4 h-4" />
-                      )}
-                    </motion.button>
-
                     <div
                       dir="ltr"
-                      className="px-2 sm:px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 font-mono-tabular text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap"
+                      className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 font-mono-tabular text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap"
                     >
                       {clockStr}
                     </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <motion.button
+                        whileTap={{ scale: 0.92 }}
+                        type="button"
+                        onClick={() => setPaused((p) => !p)}
+                        title={paused ? 'Resume rotation' : 'Pause rotation'}
+                        className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
+                      >
+                        {paused ? (
+                          <Play className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+                        ) : (
+                          <Pause className="w-4 h-4" />
+                        )}
+                      </motion.button>
+
+                      <motion.button
+                        whileTap={{ scale: 0.92 }}
+                        type="button"
+                        onClick={handleNextLeague}
+                        title={settings.lang === 'ckb' ? 'خولی دواتر' : 'Next League'}
+                        className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
+                      >
+                        <SkipForward className="w-4 h-4" />
+                      </motion.button>
+
+                      <motion.button
+                        whileTap={{ scale: 0.92 }}
+                        type="button"
+                        onClick={handleToggleFullscreen}
+                        title={settings.lang === 'ckb' ? 'شاشەی تەواو' : 'Toggle Fullscreen'}
+                        className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
+                      >
+                        {isFullscreen ? (
+                          <Minimize2 className="w-4 h-4" />
+                        ) : (
+                          <Maximize2 className="w-4 h-4" />
+                        )}
+                      </motion.button>
+                    </div>
+                  </div>
+
+                  {/* Single Centered League Queue Box (Mobile) */}
+                  <div className="w-full pt-1 border-t border-slate-200 dark:border-slate-800/70">
+                    <TopLeagueQueueBox
+                      leagues={enabledLeagues}
+                      activeIndex={safeIndex}
+                      nextLeague={nextLeague}
+                      activeTheme={activeTheme}
+                      secondsLeft={secondsLeft}
+                      progressFraction={progressFraction}
+                      lang={settings.lang}
+                      onSelectLeague={handleSelectLeague}
+                      compact
+                    />
                   </div>
                 </div>
+              </header>
 
-                {/* TOP-CENTER BOX: Single Centered League Box Showing Next League Entering After 1 Minute */}
-                <div className="justify-self-center order-3 w-full flex justify-center lg:order-none lg:w-auto">
-                  <TopLeagueQueueBox
-                    leagues={enabledLeagues}
-                    activeIndex={safeIndex}
-                    nextLeague={nextLeague}
-                    activeTheme={activeTheme}
-                    secondsLeft={secondsLeft}
-                    progressFraction={progressFraction}
+              {/* MOBILE STACKED BODY */}
+              <main dir="ltr" className="flex-1 p-2.5 flex flex-col gap-3">
+                <div className="order-1 w-full">
+                  <CenterMatchesStage
+                    upcomingMatches={activeBundle?.upcomingMatches || []}
+                    recentMatches={activeBundle?.recentMatches || []}
+                    liveMatches={activeBundle?.liveMatches || []}
+                    loading={isLoading}
                     lang={settings.lang}
-                    onSelectLeague={handleSelectLeague}
+                    theme={activeTheme}
+                    secondsLeft={secondsLeft}
+                    rotationSeconds={settings.rotationSeconds}
+                    leagueId={activeLeague.id}
+                    isMobile
+                  />
+                </div>
+                <div className="order-2 w-full min-h-[430px]">
+                  <StandingsPanel
+                    standings={activeBundle?.standings || []}
+                    loading={isLoading}
+                    season={activeBundle?.season ?? null}
+                    seasonLabel={activeBundle?.seasonLabel}
+                    currentRound={activeBundle?.currentRound ?? null}
+                    lang={settings.lang}
+                    apiConfigured={apiConfigured}
+                    theme={activeTheme}
+                    secondsLeft={secondsLeft}
+                    rotationSeconds={settings.rotationSeconds}
+                    leagueId={activeLeague.id}
+                    isMobile
+                  />
+                </div>
+                <div className="order-3 w-full min-h-[460px]">
+                  <RightStatsPanel
+                    topScorers={activeBundle?.topScorers || []}
+                    bestTeam={activeBundle?.bestTeam ?? null}
+                    loading={isLoading}
+                    lang={settings.lang}
+                    theme={activeTheme}
+                    leagueId={activeLeague.id}
+                    isMobile
+                  />
+                </div>
+              </main>
+
+              {/* MOBILE STICKY TICKER */}
+              <div className="shrink-0 sticky bottom-0 z-30">
+                <BottomBroadcastTicker
+                  leagueName={settings.lang === 'ckb' ? activeLeague.nameKu : activeLeague.nameEn}
+                  news={activeBundle?.news || []}
+                  transferHeadlines={activeBundle?.transferHeadlines || []}
+                  transfers={activeBundle?.transfers || []}
+                  injuries={activeBundle?.injuries || []}
+                  liveMatches={activeBundle?.liveMatches || []}
+                  recentMatches={activeBundle?.recentMatches || []}
+                  upcomingMatches={activeBundle?.upcomingMatches || []}
+                  topScorers={activeBundle?.topScorers || []}
+                  lang={settings.lang}
+                  theme={activeTheme}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              {/* 16:9 & DESKTOP WIREFRAME BROADCAST LAYOUT */}
+              <main
+                dir="ltr"
+                className="flex-1 min-h-0 grid grid-cols-12 overflow-hidden"
+              >
+                {/* LEFT COLUMN (4/12): Full-Height Rotating Panel
+                    0-10s Standings 1-10 | 10-20s Standings 11-20 | 20-40s Top 10 Players | 40-60s Best Team */}
+                <div className="col-span-4 min-h-0 h-full">
+                  <LeftShowcasePanel
+                    standings={activeBundle?.standings || []}
+                    topScorers={activeBundle?.topScorers || []}
+                    bestTeam={activeBundle?.bestTeam ?? null}
+                    loading={isLoading}
+                    season={activeBundle?.season ?? null}
+                    seasonLabel={activeBundle?.seasonLabel}
+                    currentRound={activeBundle?.currentRound ?? null}
+                    lang={settings.lang}
+                    theme={activeTheme}
+                    secondsLeft={secondsLeft}
+                    rotationSeconds={settings.rotationSeconds}
+                    leagueId={activeLeague.id}
                   />
                 </div>
 
-                {/* RIGHT GROUP: Active League Brand (Always Right-Aligned) */}
-                <div className="min-w-0 flex items-center justify-end justify-self-end">
-                  <div
+                {/* RIGHT COLUMN (8/12): Big Top-Right League Header + Divider + Matches Stage */}
+                <div className="col-span-8 min-h-0 h-full flex flex-col overflow-hidden bg-slate-50/40 dark:bg-[#070B13]">
+                  {/* TOP RIGHT HEADER: Large League Title + Large Logo + Compact Next League Strip */}
+                  <header
                     dir={settings.lang === 'ckb' ? 'rtl' : 'ltr'}
-                    className="min-w-0 shrink-0 overflow-hidden"
+                    className="shrink-0 px-5 py-3 border-b-2 bg-white/90 dark:bg-[#0B101B]/95 transition-colors duration-500"
+                    style={{
+                      borderColor: activeTheme.borderAccent,
+                      backgroundImage: `linear-gradient(to left, ${activeTheme.surfaceTint}, transparent 65%)`,
+                    }}
                   >
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={activeLeague.id}
-                        initial={{ opacity: 0, y: -8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 8 }}
-                        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                        className={`flex items-center gap-3 min-w-0 ${
-                          settings.lang === 'en' ? 'flex-row-reverse' : ''
-                        }`}
-                      >
+                    <div className="flex items-center justify-between gap-4">
+                      {/* Right Side (RTL start): Huge League Logo + Large League Name + Next League Ticker */}
+                      <AnimatePresence mode="wait">
                         <motion.div
-                          initial={{ scale: 0.85, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          transition={{ duration: 0.28 }}
-                          className="p-1.5 rounded-xl border shrink-0 transition-colors duration-500"
-                          style={{
-                            backgroundColor: activeTheme.surfaceTint,
-                            borderColor: activeTheme.borderAccent,
-                          }}
+                          key={activeLeague.id}
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 10 }}
+                          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                          className="flex items-center gap-4 min-w-0 flex-1"
                         >
-                          <TeamLogo src={activeLeague.logo} name={activeLeague.nameEn} size="lg" />
-                        </motion.div>
-                        <div className="min-w-0 text-right">
-                          <div
-                            className={`flex items-center gap-2 ${
-                              settings.lang === 'ckb' ? 'justify-start' : 'justify-end'
-                            }`}
+                          {/* Large Framed League Logo */}
+                          <motion.div
+                            initial={{ scale: 0.85, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{ duration: 0.3 }}
+                            className="w-16 h-16 xl:w-20 xl:h-20 rounded-2xl border-2 bg-white dark:bg-slate-900 p-2.5 flex items-center justify-center shrink-0 shadow-sm"
+                            style={{ borderColor: activeTheme.borderAccent }}
                           >
-                            <h1 className="font-bold text-slate-900 dark:text-white truncate text-base xl:text-lg max-w-[240px]">
+                            <img
+                              src={activeLeague.logo}
+                              alt={activeLeague.nameEn}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain select-none"
+                            />
+                          </motion.div>
+
+                          {/* Huge League Title + Next League Countdown Strip Underneath */}
+                          <div className="min-w-0 flex-1">
+                            <h1 className="text-2xl xl:text-4xl font-extrabold text-slate-900 dark:text-white truncate leading-tight py-0.5">
                               {settings.lang === 'ckb' ? activeLeague.nameKu : activeLeague.nameEn}
                             </h1>
-                            <span
-                              className="text-xs font-mono-tabular font-semibold shrink-0"
-                              style={{ color: activeTheme.primary }}
+
+                            <button
+                              type="button"
+                              onClick={handleNextLeague}
+                              title={settings.lang === 'ckb' ? 'گۆڕین بۆ خولی دواتر' : 'Switch to next league'}
+                              className="mt-1.5 inline-flex items-center gap-2 text-xs xl:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors max-w-full cursor-pointer"
                             >
-                              · 24/7 {settings.lang === 'ckb' ? 'ڕاستەوخۆ' : 'LIVE'}
-                            </span>
+                              <div className="w-6 h-6 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-0.5 flex items-center justify-center shrink-0">
+                                <img
+                                  src={nextLeague.logo}
+                                  alt={nextLeague.nameEn}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                              <span className="truncate">
+                                {settings.lang === 'ckb'
+                                  ? `خولی دوواتر ( ${nextLeague.nameKu} ) پاش ${secondsLeft} چرکەی دی`
+                                  : `Next League ( ${nextLeague.nameEn} ) in ${secondsLeft}s`}
+                              </span>
+                            </button>
+
+                            {/* Subtle League Cycle Progress Hairline */}
+                            <div className="mt-1.5 h-1 w-56 max-w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all duration-700 ease-linear"
+                                style={{
+                                  width: `${Math.round(progressFraction * 100)}%`,
+                                  backgroundColor: activeTheme.primary,
+                                }}
+                              />
+                            </div>
                           </div>
-                          <div
-                            className={`text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 ${
-                              settings.lang === 'ckb' ? 'justify-start' : 'justify-end'
-                            }`}
-                          >
-                            <span>
-                              {settings.lang === 'ckb'
-                                ? activeLeague.countryKu
-                                : activeLeague.countryEn}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span
-                              className="font-mono-tabular font-bold"
-                              style={{ color: activeTheme.primary }}
-                            >
-                              {secondsLeft}s
-                            </span>
-                          </div>
-                        </div>
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
+                        </motion.div>
+                      </AnimatePresence>
+
+                      {/* Compact Broadcast Controls (Pause / Next / Fullscreen) */}
+                      <div className="flex items-center gap-1.5 shrink-0 self-start">
+                        <motion.button
+                          whileTap={{ scale: 0.92 }}
+                          type="button"
+                          onClick={() => setPaused((p) => !p)}
+                          title={paused ? 'Resume rotation' : 'Pause rotation'}
+                          className="p-2 rounded-xl bg-slate-100/90 dark:bg-[#121B2B] border border-slate-300/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+                        >
+                          {paused ? (
+                            <Play className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+                          ) : (
+                            <Pause className="w-4 h-4" />
+                          )}
+                        </motion.button>
+
+                        <motion.button
+                          whileTap={{ scale: 0.92 }}
+                          type="button"
+                          onClick={handleNextLeague}
+                          title={settings.lang === 'ckb' ? 'خولی دواتر' : 'Next League'}
+                          className="p-2 rounded-xl bg-slate-100/90 dark:bg-[#121B2B] border border-slate-300/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+                        >
+                          <SkipForward className="w-4 h-4" />
+                        </motion.button>
+
+                        <motion.button
+                          whileTap={{ scale: 0.92 }}
+                          type="button"
+                          onClick={handleToggleFullscreen}
+                          title={settings.lang === 'ckb' ? 'شاشەی تەواو' : 'Toggle Fullscreen'}
+                          className="p-2 rounded-xl bg-slate-100/90 dark:bg-[#121B2B] border border-slate-300/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+                        >
+                          {isFullscreen ? (
+                            <Minimize2 className="w-4 h-4" />
+                          ) : (
+                            <Maximize2 className="w-4 h-4" />
+                          )}
+                        </motion.button>
+                      </div>
+                    </div>
+                  </header>
+
+                  {/* MAIN RIGHT STAGE: 3 Circular-Crest Matches (0-30s Today/Upcoming, 30-60s Completed) */}
+                  <CenterMatchesStage
+                    upcomingMatches={activeBundle?.upcomingMatches || []}
+                    recentMatches={activeBundle?.recentMatches || []}
+                    liveMatches={activeBundle?.liveMatches || []}
+                    loading={isLoading}
+                    lang={settings.lang}
+                    theme={activeTheme}
+                    secondsLeft={secondsLeft}
+                    rotationSeconds={settings.rotationSeconds}
+                    leagueId={activeLeague.id}
+                    isMobile={false}
+                  />
                 </div>
-              </div>
-            )}
-          </header>
+              </main>
 
-          {/* MAIN GRID: 3-Column 16:9 Broadcast on Desktop/TV, Full-Width Stacked Flow on Mobile */}
-          <main
-            dir="ltr"
-            className={
-              isMobileMode
-                ? 'flex-1 p-2.5 flex flex-col gap-3'
-                : 'flex-1 min-h-0 p-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-y-auto lg:overflow-hidden'
-            }
-          >
-            {/* LEFT COLUMN (4/12): Standings (Teams 1–10 first 30s, Teams 11–20 next 30s) */}
-            <div className={isMobileMode ? 'order-2 w-full min-h-[430px]' : 'lg:col-span-4 min-h-0 h-full'}>
-              <StandingsPanel
-                standings={activeBundle?.standings || []}
-                loading={isLoading}
-                season={activeBundle?.season ?? null}
-                seasonLabel={activeBundle?.seasonLabel}
-                currentRound={activeBundle?.currentRound ?? null}
-                lang={settings.lang}
-                apiConfigured={apiConfigured}
-                theme={activeTheme}
-                secondsLeft={secondsLeft}
-                rotationSeconds={settings.rotationSeconds}
-                leagueId={activeLeague.id}
-                isMobile={isMobileMode}
-              />
-            </div>
-
-            {/* CENTER COLUMN (5/12): 3 Large Upcoming Match Cards + Completed Matches + Live Matches */}
-            <div className={isMobileMode ? 'order-1 w-full' : 'lg:col-span-5 min-h-0 h-full'}>
-              <CenterMatchesStage
-                upcomingMatches={activeBundle?.upcomingMatches || []}
-                recentMatches={activeBundle?.recentMatches || []}
-                liveMatches={activeBundle?.liveMatches || []}
-                loading={isLoading}
-                lang={settings.lang}
-                theme={activeTheme}
-                secondsLeft={secondsLeft}
-                rotationSeconds={settings.rotationSeconds}
-                leagueId={activeLeague.id}
-                isMobile={isMobileMode}
-              />
-            </div>
-
-            {/* RIGHT COLUMN (3/12): Player Stats Table + Best Team in League */}
-            <div className={isMobileMode ? 'order-3 w-full min-h-[460px]' : 'lg:col-span-3 min-h-0 h-full'}>
-              <RightStatsPanel
-                topScorers={activeBundle?.topScorers || []}
-                bestTeam={activeBundle?.bestTeam ?? null}
-                loading={isLoading}
-                lang={settings.lang}
-                theme={activeTheme}
-                leagueId={activeLeague.id}
-                isMobile={isMobileMode}
-              />
-            </div>
-          </main>
-
-          {/* BOTTOM SCROLLING BROADCAST TICKER: News (Matches, Players, Transfers & Football News) */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={`ticker-${activeLeague.id}`}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
-              transition={{ duration: 0.25 }}
-              className={isMobileMode ? 'shrink-0 sticky bottom-0 z-30' : 'shrink-0'}
-            >
+              {/* BOTTOM BAR: Bottom-Left HIM0SH YouTube Logo (360° spin + click Settings) + Clock (4:34 PM) + Football News */}
               <BottomBroadcastTicker
                 leagueName={settings.lang === 'ckb' ? activeLeague.nameKu : activeLeague.nameEn}
                 news={activeBundle?.news || []}
@@ -828,9 +845,12 @@ export default function App() {
                 topScorers={activeBundle?.topScorers || []}
                 lang={settings.lang}
                 theme={activeTheme}
+                showBrandClock
+                clockStr={clockStr}
+                onOpenSettings={() => setManagerOpen(true)}
               />
-            </motion.div>
-          </AnimatePresence>
+            </>
+          )}
         </div>
 
         {/* League Manager Modal */}

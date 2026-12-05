@@ -115,6 +115,11 @@ export interface BestTeamStats {
   goalsPerMatch: string;
   cleanSheets?: number | null;
   form: string;
+  foundedYear?: string | null;
+  stadium?: string | null;
+  stadiumCapacity?: string | null;
+  manager?: string | null;
+  achievements?: string[];
 }
 
 export interface InjuryItem {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, Clock, MapPin } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { LeagueTheme, MatchItem } from '../types/football.ts';
+import { getContrastTextColor } from '../utils/contrast.ts';
 import { TeamLogo } from './TeamLogo.tsx';
 
 interface CenterMatchesStageProps {
@@ -17,27 +18,14 @@ interface CenterMatchesStageProps {
   isMobile?: boolean;
 }
 
-const KURDISH_MONTHS = [
-  'کانوونی 2',
-  'شوبات',
-  'ئازار',
-  'نیسان',
-  'ئایار',
-  'حوزەیران',
-  'تەمموز',
-  'ئاب',
-  'ئەیلوول',
-  'تشرینی 1',
-  'تشرینی 2',
-  'کانوونی 1',
-];
+type RightStageMode = 'upcoming' | 'completed';
 
 const KURDISH_WEEKDAYS = [
   'یەکشەممە',
   'دووشەممە',
   'سێشەممە',
   'چوارشەممە',
-  'پێنجشەممە',
+  'پێنج شەممە',
   'هەینی',
   'شەممە',
 ];
@@ -46,10 +34,10 @@ function formatMatchDateTime(dateIso: string, lang: 'ckb' | 'en') {
   try {
     const d = new Date(dateIso);
     if (Number.isNaN(d.getTime())) {
-      return { dayName: '', timeStr: '--:--', fullDateStr: '' };
+      return { dayName: '', timeStr: '--:--', numericDateStr: '' };
     }
     const timeStr = new Intl.DateTimeFormat('en-US', {
-      hour: '2-digit',
+      hour: 'numeric',
       minute: '2-digit',
       hour12: true,
     }).format(d);
@@ -57,17 +45,13 @@ function formatMatchDateTime(dateIso: string, lang: 'ckb' | 'en') {
       lang === 'ckb'
         ? KURDISH_WEEKDAYS[d.getDay()] || ''
         : new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(d);
-    const fullDateStr =
-      lang === 'ckb'
-        ? `${d.getDate()} ${KURDISH_MONTHS[d.getMonth()] || ''} ${d.getFullYear()}`
-        : new Intl.DateTimeFormat('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          }).format(d);
-    return { dayName, timeStr, fullDateStr };
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const numericDateStr = `${dd}-${mm}-${yyyy}`;
+    return { dayName, timeStr, numericDateStr };
   } catch {
-    return { dayName: '', timeStr: '--:--', fullDateStr: '' };
+    return { dayName: '', timeStr: '--:--', numericDateStr: '' };
   }
 }
 
@@ -83,11 +67,13 @@ export function CenterMatchesStage({
   leagueId,
   isMobile = false,
 }: CenterMatchesStageProps) {
-  const [manualSchedulePage, setManualSchedulePage] = useState<number | null>(null);
+  const [manualStageMode, setManualStageMode] = useState<RightStageMode | null>(null);
+  const [manualUpcomingPage, setManualUpcomingPage] = useState<number | null>(null);
   const [manualRecentPage, setManualRecentPage] = useState<number | null>(null);
 
   useEffect(() => {
-    setManualSchedulePage(null);
+    setManualStageMode(null);
+    setManualUpcomingPage(null);
     setManualRecentPage(null);
   }, [leagueId]);
 
@@ -110,28 +96,34 @@ export function CenterMatchesStage({
   }, [liveMatches, upcomingMatches]);
 
   const elapsed = Math.max(0, rotationSeconds - secondsLeft);
+  const halfCycle = Math.max(1, rotationSeconds / 2);
   const batchSize = 3;
 
-  const scheduleTotalPages = Math.max(
+  // 0-30s: Live + Upcoming matches | 30-60s: Completed matches
+  const autoStageMode: RightStageMode = elapsed < halfCycle ? 'upcoming' : 'completed';
+  const activeMode = manualStageMode ?? autoStageMode;
+
+  const upcomingTotalPages = Math.max(
     1,
     Math.ceil(combinedScheduleMatches.length / batchSize)
   );
-  const scheduleStepSeconds = Math.max(4, Math.floor(rotationSeconds / scheduleTotalPages));
-  const schedulePage =
-    manualSchedulePage !== null
-      ? manualSchedulePage % scheduleTotalPages
-      : Math.floor(elapsed / scheduleStepSeconds) % scheduleTotalPages;
-  const visibleSchedule = combinedScheduleMatches.slice(
-    schedulePage * batchSize,
-    (schedulePage + 1) * batchSize
+  const upcomingStepSeconds = Math.max(4, Math.floor(halfCycle / upcomingTotalPages));
+  const upcomingPage =
+    manualUpcomingPage !== null
+      ? manualUpcomingPage % upcomingTotalPages
+      : Math.floor((elapsed % halfCycle) / upcomingStepSeconds) % upcomingTotalPages;
+  const visibleUpcoming = combinedScheduleMatches.slice(
+    upcomingPage * batchSize,
+    (upcomingPage + 1) * batchSize
   );
 
   const recentTotalPages = Math.max(1, Math.ceil(recentMatches.length / batchSize));
-  const recentStepSeconds = Math.max(8, Math.floor(rotationSeconds / recentTotalPages));
+  const recentStepSeconds = Math.max(4, Math.floor(halfCycle / recentTotalPages));
+  const recentElapsed = Math.max(0, elapsed - (manualStageMode ? 0 : halfCycle));
   const recentPage =
     manualRecentPage !== null
       ? manualRecentPage % recentTotalPages
-      : Math.floor(elapsed / recentStepSeconds) % recentTotalPages;
+      : Math.floor(recentElapsed / recentStepSeconds) % recentTotalPages;
   const visibleRecent = recentMatches.slice(
     recentPage * batchSize,
     (recentPage + 1) * batchSize
@@ -140,405 +132,501 @@ export function CenterMatchesStage({
   const noStadiumLabel = lang === 'ckb' ? 'یاریگای سەرەکی' : 'Main Stadium';
   const liveCount = liveMatches.length;
 
-  return (
-    <div
-      dir={lang === 'ckb' ? 'rtl' : 'ltr'}
-      className={isMobile ? 'flex flex-col gap-2.5 w-full' : 'flex flex-col gap-2.5 h-full min-h-0'}
-    >
-      {/* 1. CURRENT & UPCOMING MATCHES (Merged Live + Upcoming with glowing red lamp on live matches) */}
-      <section
-        className={`flex flex-col bg-white/95 dark:bg-[#0D131F]/95 border rounded-2xl overflow-hidden shadow-sm dark:shadow-none transition-colors duration-500 ${
-          isMobile ? 'min-h-[290px]' : 'flex-1 min-h-0'
-        }`}
-        style={{
-          borderColor: liveCount > 0 ? 'rgba(239, 68, 68, 0.45)' : theme.borderAccent,
-        }}
-      >
-        <div
-          className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-500 shrink-0"
+  // MOBILE LAYOUT: stacked vertical flow with both Live+Upcoming & Completed sections visible
+  if (isMobile) {
+    return (
+      <div dir={lang === 'ckb' ? 'rtl' : 'ltr'} className="flex flex-col gap-3 w-full">
+        {/* Live & Upcoming */}
+        <section
+          className="flex flex-col bg-white/95 dark:bg-[#0D131F]/95 border rounded-2xl overflow-hidden shadow-sm"
           style={{
-            backgroundColor: liveCount > 0 ? 'rgba(239, 68, 68, 0.07)' : theme.surfaceTint,
+            borderColor: liveCount > 0 ? 'rgba(239, 68, 68, 0.45)' : theme.borderAccent,
           }}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            {liveCount > 0 ? (
+          <div
+            className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-200/80 dark:border-slate-800/80"
+            style={{ backgroundColor: theme.surfaceTint }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {liveCount > 0 ? (
+                <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.9)] shrink-0" />
+              ) : (
+                <Calendar className="w-4 h-4 shrink-0" style={{ color: theme.primary }} />
+              )}
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                {lang === 'ckb' ? 'یاریەکانی ئەمڕۆ و هەفتەی داهاتوو' : 'Today & Upcoming Matches'}
+              </h2>
+            </div>
+            {upcomingTotalPages > 1 && (
+              <div className="flex items-center gap-1 shrink-0">
+                {Array.from({ length: upcomingTotalPages }).map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setManualUpcomingPage(idx)}
+                    className={`px-2 py-0.5 text-[11px] font-mono-tabular rounded border ${
+                      upcomingPage === idx
+                        ? 'font-bold text-slate-900 dark:text-white'
+                        : 'text-slate-500 border-transparent'
+                    }`}
+                    style={
+                      upcomingPage === idx
+                        ? { backgroundColor: theme.surfaceTint, borderColor: theme.primary }
+                        : undefined
+                    }
+                  >
+                    {idx + 1}/{upcomingTotalPages}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="p-2.5 space-y-2">
+            {visibleUpcoming.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-500">
+                {lang === 'ckb'
+                  ? 'هیچ یارییەکی ئەمڕۆ یان داهاتوو نییە'
+                  : 'No live or upcoming matches scheduled'}
+              </div>
+            ) : (
+              visibleUpcoming.map((match) => {
+                const { dayName, timeStr, numericDateStr } = formatMatchDateTime(match.date, lang);
+                const isLiveMatch = Boolean(match.isLive);
+                return (
+                  <div
+                    key={match.id}
+                    className={`rounded-2xl border p-2.5 flex items-center justify-between gap-2 ${
+                      isLiveMatch
+                        ? 'border-red-500/45 bg-red-500/[0.04]'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-[#090E18]'
+                    }`}
+                  >
+                    <div className="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 flex items-center justify-center shrink-0">
+                      <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} size="md" />
+                    </div>
+                    <div className="flex-1 min-w-0 text-center">
+                      <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white flex-wrap">
+                        <span className="truncate max-w-[95px]">{match.homeTeam.name}</span>
+                        {isLiveMatch ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 font-mono-tabular">
+                            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                            <span>
+                              {match.goals.home ?? 0} - {match.goals.away ?? 0}
+                            </span>
+                          </span>
+                        ) : (
+                          <span dir="ltr" className="font-mono-tabular" style={{ color: theme.primary }}>
+                            {timeStr}
+                          </span>
+                        )}
+                        <span className="truncate max-w-[95px]">{match.awayTeam.name}</span>
+                      </div>
+                      <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {isLiveMatch
+                          ? `${lang === 'ckb' ? 'ڕاستەوخۆ' : 'LIVE'} ${match.elapsed ?? ''}' · `
+                          : ''}
+                        <span dir="ltr" className="font-mono-tabular">
+                          {numericDateStr}
+                        </span>{' '}
+                        · {dayName}
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                        {match.venue || noStadiumLabel}
+                      </div>
+                    </div>
+                    <div className="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 flex items-center justify-center shrink-0">
+                      <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} size="md" />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        {/* Completed */}
+        <section
+          className="flex flex-col bg-white/95 dark:bg-[#0D131F]/95 border rounded-2xl overflow-hidden shadow-sm"
+          style={{ borderColor: theme.borderAccent }}
+        >
+          <div
+            className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-200/80 dark:border-slate-800/80"
+            style={{ backgroundColor: theme.surfaceTint }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                {lang === 'ckb' ? 'یارییە تەواوبووەکانی ئەم هەفتەیە و ڕابردوو' : 'Completed Matches'}
+              </h2>
+            </div>
+          </div>
+          <div className="p-2.5 space-y-2">
+            {visibleRecent.map((match) => {
+              const { dayName, numericDateStr } = formatMatchDateTime(match.date, lang);
+              return (
+                <div
+                  key={match.id}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-[#090E18] p-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 flex items-center justify-center shrink-0">
+                    <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} size="md" />
+                  </div>
+                  <div className="flex-1 min-w-0 text-center">
+                    <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                      <span className="truncate max-w-[95px]">{match.homeTeam.name}</span>
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800 font-mono-tabular">
+                        {match.goals.home ?? 0} - {match.goals.away ?? 0}
+                      </span>
+                      <span className="truncate max-w-[95px]">{match.awayTeam.name}</span>
+                    </div>
+                    <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <span dir="ltr" className="font-mono-tabular">
+                        {numericDateStr}
+                      </span>{' '}
+                      · {dayName}
+                    </div>
+                  </div>
+                  <div className="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 flex items-center justify-center shrink-0">
+                    <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} size="md" />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // DESKTOP & 16:9 WIREFRAME LAYOUT:
+  // Large circular team crests on left & right, match teams + time/score + date + weekday + stadium centered between them
+  // Rotates every 30s (halfCycle) between "یاریەکانی ئەمڕۆ و هەفتەی داهاتوو" and "یارییە تەواوبووەکانی ئەم هەفتەیە و ڕابردوو"
+  const isCompletedMode = activeMode === 'completed';
+  const activeMatches = isCompletedMode ? visibleRecent : visibleUpcoming;
+  const totalPages = isCompletedMode ? recentTotalPages : upcomingTotalPages;
+  const currentPage = isCompletedMode ? recentPage : upcomingPage;
+
+  return (
+    <section
+      dir={lang === 'ckb' ? 'rtl' : 'ltr'}
+      className="flex flex-col flex-1 min-h-0 overflow-hidden"
+    >
+      {/* Stage Title Bar (Animated swap at 30s) */}
+      <div className="px-5 py-3 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-3 shrink-0">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`stage-hdr-${activeMode}`}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            className="flex items-center gap-2.5 min-w-0"
+          >
+            {isCompletedMode ? (
+              <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
+            ) : liveCount > 0 ? (
               <span
-                className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.9)] shrink-0"
+                className="w-3 h-3 rounded-full bg-red-500 animate-pulse shadow-[0_0_10px_rgba(239,68,68,0.95)] shrink-0"
                 aria-hidden="true"
               />
             ) : (
-              <Calendar className="w-4 h-4 shrink-0" style={{ color: theme.primary }} />
+              <Calendar className="w-6 h-6 shrink-0" style={{ color: theme.primary }} />
             )}
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate leading-normal">
-              {lang === 'ckb' ? 'یاریی ئێستاو داهاتوو' : 'Live & Upcoming Matches'}
+
+            <h2 className="text-xl xl:text-2xl font-extrabold text-slate-900 dark:text-white truncate leading-normal">
+              {isCompletedMode
+                ? lang === 'ckb'
+                  ? 'یارییە تەواوبووەکانی ئەم هەفتەیە و ڕابردوو'
+                  : 'Completed Matches · This & Last Week'
+                : lang === 'ckb'
+                  ? 'یاریەکانی ئەمڕۆ و هەفتەی داهاتوو'
+                  : 'Today & Upcoming Week Matches'}
             </h2>
-            {liveCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 dark:text-red-400 shrink-0 whitespace-nowrap">
+
+            {!isCompletedMode && liveCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400 shrink-0">
                 <span aria-hidden="true">·</span>
                 <span>
                   {lang === 'ckb' ? `ڕاستەوخۆ (${liveCount})` : `LIVE (${liveCount})`}
                 </span>
               </span>
             )}
-          </div>
+          </motion.div>
+        </AnimatePresence>
 
-          {scheduleTotalPages > 1 && (
-            <div className="flex items-center gap-1 shrink-0">
-              {Array.from({ length: scheduleTotalPages }).map((_, idx) => (
+        {/* Controls: Page Selector + Mode Switch */}
+        <div className="flex items-center gap-2 shrink-0">
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              {Array.from({ length: totalPages }).map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setManualSchedulePage(idx)}
+                  onClick={() =>
+                    isCompletedMode ? setManualRecentPage(idx) : setManualUpcomingPage(idx)
+                  }
                   className={`px-2 py-0.5 text-[11px] font-mono-tabular rounded-md border transition-colors ${
-                    schedulePage === idx
-                      ? 'text-slate-900 dark:text-white font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200'
+                    currentPage === idx
+                      ? 'text-slate-900 dark:text-white font-bold'
+                      : 'text-slate-500 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
                   }`}
                   style={
-                    schedulePage === idx
+                    currentPage === idx
                       ? { backgroundColor: theme.surfaceTint, borderColor: theme.primary }
                       : undefined
                   }
                 >
-                  {idx + 1}/{scheduleTotalPages}
+                  {idx + 1}/{totalPages}
                 </button>
               ))}
             </div>
           )}
-        </div>
 
-        <div className="flex-1 min-h-0 p-2.5 overflow-y-auto broadcast-scroll flex flex-col">
-          {loading && visibleSchedule.length === 0 ? (
-            <div className="flex-1 grid grid-rows-3 gap-2">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="rounded-xl bg-slate-200/80 dark:bg-slate-800/45 animate-pulse" />
-              ))}
-            </div>
-          ) : visibleSchedule.length === 0 ? (
-            <motion.div
-              key={`schedule-empty-${leagueId}`}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400"
+          <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-900/75 p-0.5 rounded-lg border border-slate-200/80 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setManualStageMode('upcoming')}
+              className={`px-2.5 py-0.5 text-[11px] font-semibold rounded-md transition-colors ${
+                !isCompletedMode
+                  ? 'shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              style={
+                !isCompletedMode
+                  ? {
+                      backgroundColor: theme.primary,
+                      color: getContrastTextColor(theme.primary),
+                    }
+                  : undefined
+              }
             >
-              {lang === 'ckb'
-                ? 'هیچ یارییەکی ئێستا یان داهاتوو لەم کاتەدا تۆمار نەکراوە'
-                : 'No live or upcoming matches scheduled right now'}
-            </motion.div>
-          ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`schedule-${leagueId}-${schedulePage}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="flex-1 min-h-0 flex flex-col gap-2"
-              >
-                {visibleSchedule.map((match, idx) => {
-                  const { dayName, timeStr, fullDateStr } = formatMatchDateTime(match.date, lang);
-                  const venueText = match.venue || noStadiumLabel;
-                  const isLiveMatch = Boolean(match.isLive);
+              {lang === 'ckb' ? 'ئەمڕۆ و داهاتوو' : 'Upcoming'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setManualStageMode('completed')}
+              className={`px-2.5 py-0.5 text-[11px] font-semibold rounded-md transition-colors ${
+                isCompletedMode
+                  ? 'shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              style={
+                isCompletedMode
+                  ? {
+                      backgroundColor: theme.primary,
+                      color: getContrastTextColor(theme.primary),
+                    }
+                  : undefined
+              }
+            >
+              {lang === 'ckb' ? 'تەواوبووەکان' : 'Finished'}
+            </button>
+          </div>
+        </div>
+      </div>
 
-                  return (
-                    <motion.div
-                      key={match.id}
-                      initial={{ opacity: 0, y: 10, scale: 0.99 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{
-                        duration: 0.25,
-                        delay: idx * 0.04,
-                        ease: [0.16, 1, 0.3, 1],
+      {/* Main 3 Large Match Rows matching Wireframe Circles */}
+      <div className="flex-1 min-h-0 px-5 py-3.5 flex flex-col justify-center overflow-hidden">
+        {loading && activeMatches.length === 0 ? (
+          <div className="flex-1 grid grid-rows-3 gap-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div
+                key={i}
+                className="rounded-2xl bg-slate-200/75 dark:bg-slate-800/45 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : activeMatches.length === 0 ? (
+          <motion.div
+            key={`empty-${activeMode}-${leagueId}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex-1 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400"
+          >
+            {isCompletedMode
+              ? lang === 'ckb'
+                ? 'هیچ یارییەکی تەواوبوو لەم هەفتەیەدا نییە'
+                : 'No completed matches found for this period'
+              : lang === 'ckb'
+                ? 'هیچ یارییەکی ئەمڕۆ یان داهاتوو تۆمار نەکراوە'
+                : 'No today or upcoming matches scheduled'}
+          </motion.div>
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${activeMode}-${leagueId}-${currentPage}`}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="flex-1 min-h-0 grid grid-rows-3 gap-3"
+            >
+              {activeMatches.map((match, idx) => {
+                const { dayName, timeStr, numericDateStr } = formatMatchDateTime(match.date, lang);
+                const venueText = match.venue || noStadiumLabel;
+                const isLiveMatch = !isCompletedMode && Boolean(match.isLive);
+
+                return (
+                  <motion.div
+                    key={match.id}
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{
+                      duration: 0.26,
+                      delay: idx * 0.05,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    dir="ltr"
+                    className={`rounded-2xl border px-4 xl:px-6 py-2 flex items-center justify-between gap-4 transition-colors ${
+                      isLiveMatch
+                        ? 'border-red-500/55 bg-red-500/[0.045] dark:bg-red-500/[0.08]'
+                        : isCompletedMode
+                          ? 'border-slate-200/90 dark:border-slate-800/85 bg-white/80 dark:bg-[#0D1422]/85'
+                          : 'border-slate-200/90 dark:border-slate-800/85 bg-white/80 dark:bg-[#0D1422]/85'
+                    }`}
+                  >
+                    {/* LEFT LARGE CIRCULAR TEAM CREST */}
+                    <div
+                      className="w-20 h-20 xl:w-24 xl:h-24 rounded-full bg-white dark:bg-slate-900 border-2 p-3 flex items-center justify-center shrink-0 shadow-sm"
+                      style={{
+                        borderColor: isLiveMatch
+                          ? 'rgba(239, 68, 68, 0.6)'
+                          : theme.borderAccent,
                       }}
-                      className={`flex-1 min-h-[72px] rounded-xl border flex flex-col justify-between overflow-hidden transition-colors ${
-                        isLiveMatch
-                          ? 'border-red-500/50 bg-red-500/[0.04] dark:bg-red-500/[0.08]'
-                          : 'border-slate-200/85 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0B1220]/90'
-                      }`}
                     >
-                      {/* Top Meta Bar: Live Red Bulb / Day + Date & Stadium */}
-                      <div
-                        className={`px-3 py-1 border-b flex items-center justify-between gap-2 text-[10px] ${
-                          isLiveMatch
-                            ? 'bg-red-500/10 border-red-500/20'
-                            : 'bg-slate-100/80 dark:bg-[#111A2C]/85 border-slate-200/70 dark:border-slate-800/75'
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
-                          {isLiveMatch ? (
-                            <>
-                              <span
-                                className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)] shrink-0"
-                                title={lang === 'ckb' ? 'ئێستا یاری هەیە' : 'Playing now'}
-                              />
-                              <span className="font-bold text-red-600 dark:text-red-400">
-                                {lang === 'ckb' ? 'ئێستا ڕاستەوخۆ' : 'LIVE NOW'}
-                              </span>
-                              <span aria-hidden="true" className="text-red-400">·</span>
-                              <span className="font-mono-tabular font-semibold text-red-600 dark:text-red-300">
-                                {match.elapsed !== null ? `${match.elapsed}'` : match.statusShort}
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <Calendar className="w-2.5 h-2.5 shrink-0" style={{ color: theme.primary }} />
-                              <span className="font-bold" style={{ color: theme.primary }}>
-                                {dayName}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono-tabular">{fullDateStr}</span>
-                            </>
-                          )}
-                        </span>
+                      <img
+                        src={match.homeTeam.logo}
+                        alt={match.homeTeam.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain select-none"
+                      />
+                    </div>
 
+                    {/* CENTER DETAILS: TEAMS + TIME/SCORE + DATE + WEEKDAY + STADIUM */}
+                    <div
+                      dir={lang === 'ckb' ? 'rtl' : 'ltr'}
+                      className="flex-1 min-w-0 flex flex-col items-center justify-center text-center gap-1"
+                    >
+                      {/* Row 1: Team1 + Time or Score + Team2 */}
+                      <div className="w-full grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
                         <span
-                          title={venueText}
-                          className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 truncate min-w-0"
+                          className={`text-base xl:text-xl font-extrabold truncate text-end leading-normal py-0.5 ${
+                            isCompletedMode && match.homeTeam.winner
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-900 dark:text-white'
+                          }`}
                         >
-                          <MapPin
-                            className={`w-2.5 h-2.5 shrink-0 ${
-                              isLiveMatch ? 'text-red-500/80' : 'text-slate-400 dark:text-slate-500'
-                            }`}
-                          />
-                          <span className="truncate">{venueText}</span>
+                          {match.homeTeam.name}
                         </span>
-                      </div>
-
-                      {/* Teams & Score (if Live) or Kickoff Time (if Upcoming) */}
-                      <div className="flex-1 px-3 py-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <TeamLogo
-                            src={match.homeTeam.logo}
-                            name={match.homeTeam.name}
-                            size="md"
-                          />
-                          <span className="text-[13.5px] sm:text-sm xl:text-[15px] font-bold text-slate-900 dark:text-white truncate leading-normal py-0.5">
-                            {match.homeTeam.name}
-                          </span>
-                        </div>
 
                         {isLiveMatch ? (
-                          <motion.div
-                            key={`${match.id}-${match.goals.home}-${match.goals.away}`}
-                            initial={{ scale: 1.1, opacity: 0.8 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ duration: 0.25 }}
-                            dir={lang === 'ckb' ? 'rtl' : 'ltr'}
-                            className="px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/45 inline-flex items-center gap-1.5 shrink-0"
+                          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-red-500/15 border border-red-500/50 shrink-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)] shrink-0"
+                              title={lang === 'ckb' ? 'ئێستا ڕاستەوخۆ' : 'Live now'}
+                            />
+                            <span className="font-display text-xl xl:text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                              {match.goals.home ?? 0} - {match.goals.away ?? 0}
+                            </span>
+                            <span className="font-mono-tabular text-xs font-bold text-red-600 dark:text-red-300">
+                              {match.elapsed !== null ? `${match.elapsed}'` : match.statusShort}
+                            </span>
+                          </div>
+                        ) : isCompletedMode ? (
+                          <div
+                            dir="ltr"
+                            className="inline-flex items-center gap-2 px-3.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-300/80 dark:border-slate-700 shrink-0"
                           >
-                            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shadow-[0_0_6px_rgba(239,68,68,0.95)] shrink-0" />
-                            <span className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-white">
-                              {match.goals.home ?? 0}
+                            <span className="font-display text-xl xl:text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                              {match.goals.home ?? 0} - {match.goals.away ?? 0}
                             </span>
-                            <span className="text-red-500 dark:text-red-300 font-bold">-</span>
-                            <span className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-white">
-                              {match.goals.away ?? 0}
-                            </span>
-                          </motion.div>
+                          </div>
                         ) : (
                           <div
-                            className="flex items-center justify-center px-2.5 py-1 rounded-lg border shrink-0 min-w-[80px] sm:min-w-[88px]"
+                            dir="ltr"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border shrink-0"
                             style={{
                               backgroundColor: theme.surfaceTint,
                               borderColor: theme.borderAccent,
                             }}
                           >
+                            <Clock className="w-4 h-4 shrink-0" style={{ color: theme.primary }} />
                             <span
-                              className="font-mono-tabular text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                              className="font-mono-tabular text-base xl:text-lg font-extrabold whitespace-nowrap"
                               style={{ color: theme.primary }}
                             >
-                              <Clock className="w-3 h-3 shrink-0" />
-                              <span dir="ltr">{timeStr}</span>
+                              {timeStr}
                             </span>
                           </div>
                         )}
 
-                        <div className="flex items-center justify-end gap-2 min-w-0">
-                          <span className="text-[13.5px] sm:text-sm xl:text-[15px] font-bold text-slate-900 dark:text-white truncate text-end leading-normal py-0.5">
-                            {match.awayTeam.name}
-                          </span>
-                          <TeamLogo
-                            src={match.awayTeam.logo}
-                            name={match.awayTeam.name}
-                            size="md"
-                          />
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </motion.div>
-            </AnimatePresence>
-          )}
-        </div>
-      </section>
-
-      {/* 2. LAST WEEK COMPLETED MATCHES */}
-      <section
-        className={`flex flex-col bg-white/95 dark:bg-[#0D131F]/95 border rounded-2xl overflow-hidden shadow-sm dark:shadow-none transition-colors duration-500 ${
-          isMobile ? 'min-h-[290px]' : 'flex-1 min-h-0'
-        }`}
-        style={{ borderColor: theme.borderAccent }}
-      >
-        <div
-          className="flex items-center justify-between px-3.5 py-2 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-500 shrink-0"
-          style={{ backgroundColor: theme.surfaceTint }}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate leading-normal">
-              {lang === 'ckb' ? 'یارییە تەواوبووەکانی هەفتەی ڕابردوو' : 'Last Week Completed Matches'}
-            </h2>
-          </div>
-
-          {recentTotalPages > 1 && (
-            <div className="flex items-center gap-1 shrink-0">
-              {Array.from({ length: recentTotalPages }).map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setManualRecentPage(idx)}
-                  className={`px-2 py-0.5 text-[11px] font-mono-tabular rounded-md border transition-colors ${
-                    recentPage === idx
-                      ? 'text-slate-900 dark:text-white font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-                  style={
-                    recentPage === idx
-                      ? { backgroundColor: theme.surfaceTint, borderColor: theme.primary }
-                      : undefined
-                  }
-                >
-                  {idx + 1}/{recentTotalPages}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 min-h-0 p-2.5 overflow-y-auto broadcast-scroll flex flex-col">
-          {loading && visibleRecent.length === 0 ? (
-            <div className="flex-1 grid grid-rows-3 gap-2">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="rounded-xl bg-slate-200/80 dark:bg-slate-800/45 animate-pulse" />
-              ))}
-            </div>
-          ) : visibleRecent.length === 0 ? (
-            <motion.div
-              key={`recent-empty-${leagueId}`}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400"
-            >
-              {lang === 'ckb'
-                ? 'هیچ یارییەکی تەواوبوو لەم ماوەیەدا نییە'
-                : 'No recent completed matches found'}
-            </motion.div>
-          ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`recent-${leagueId}-${recentPage}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="flex-1 min-h-0 flex flex-col gap-2"
-              >
-                {visibleRecent.map((match, idx) => {
-                  const { dayName, fullDateStr } = formatMatchDateTime(match.date, lang);
-                  const venueText = match.venue || noStadiumLabel;
-                  return (
-                    <motion.div
-                      key={match.id}
-                      initial={{ opacity: 0, x: lang === 'ckb' ? -12 : 12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{
-                        duration: 0.25,
-                        delay: idx * 0.04,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                      className="flex-1 min-h-[72px] rounded-xl border border-slate-200/85 dark:border-slate-800/80 bg-slate-50/85 dark:bg-[#0B1220]/90 flex flex-col justify-between overflow-hidden text-xs"
-                    >
-                      {/* Top Meta Bar: Day + Date & Stadium */}
-                      <div className="px-3 py-1 bg-slate-100/80 dark:bg-[#111A2C]/85 border-b border-slate-200/70 dark:border-slate-800/75 flex items-center justify-between gap-2 text-[10px]">
-                        <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
-                          <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                            {dayName}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono-tabular">{fullDateStr}</span>
-                        </span>
                         <span
-                          title={venueText}
-                          className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 truncate min-w-0"
+                          className={`text-base xl:text-xl font-extrabold truncate text-start leading-normal py-0.5 ${
+                            isCompletedMode && match.awayTeam.winner
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-900 dark:text-white'
+                          }`}
                         >
-                          <MapPin className="w-2.5 h-2.5 shrink-0 text-slate-400 dark:text-slate-500" />
-                          <span className="truncate">{venueText}</span>
+                          {match.awayTeam.name}
                         </span>
                       </div>
 
-                      {/* Teams & Score */}
-                      <div className="flex-1 px-3 py-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} size="md" />
-                          <span
-                            className={`text-[13.5px] sm:text-sm xl:text-[15px] truncate leading-normal py-0.5 ${
-                              match.homeTeam.winner
-                                ? 'font-bold text-slate-900 dark:text-white'
-                                : 'font-semibold text-slate-700 dark:text-slate-200'
-                            }`}
-                          >
-                            {match.homeTeam.name}
+                      {/* Row 2: Numeric Date + Weekday (matching wireframe "12-12-2026 پێنج شەممە") */}
+                      <div className="flex items-center justify-center gap-2 text-xs xl:text-sm font-bold text-slate-700 dark:text-slate-300 flex-wrap">
+                        {isLiveMatch && (
+                          <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
+                            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                            <span>{lang === 'ckb' ? 'ئێستا یاریان هەیە' : 'Playing Live'}</span>
+                            <span aria-hidden="true">·</span>
                           </span>
-                        </div>
-
-                        <div
-                          dir={lang === 'ckb' ? 'rtl' : 'ltr'}
-                          className="px-2.5 py-0.5 rounded-lg bg-slate-200/85 dark:bg-[#141E30] border border-slate-300 dark:border-slate-700/70 font-display text-base font-bold tabular-nums leading-tight inline-flex items-center gap-1.5 shrink-0"
-                        >
-                          <span
-                            className={
-                              match.homeTeam.winner
-                                ? 'text-slate-900 dark:text-white'
-                                : 'text-slate-600 dark:text-slate-300'
-                            }
-                          >
-                            {match.goals.home ?? 0}
+                        )}
+                        {isCompletedMode && (
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            {lang === 'ckb' ? 'تەواوبوو' : 'Full Time'}
+                            <span aria-hidden="true" className="mx-1.5 text-slate-400">
+                              ·
+                            </span>
                           </span>
-                          <span className="text-slate-400 dark:text-slate-500">-</span>
-                          <span
-                            className={
-                              match.awayTeam.winner
-                                ? 'text-slate-900 dark:text-white'
-                                : 'text-slate-600 dark:text-slate-300'
-                            }
-                          >
-                            {match.goals.away ?? 0}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2 min-w-0">
-                          <span
-                            className={`text-[13.5px] sm:text-sm xl:text-[15px] truncate text-end leading-normal py-0.5 ${
-                              match.awayTeam.winner
-                                ? 'font-bold text-slate-900 dark:text-white'
-                                : 'font-semibold text-slate-700 dark:text-slate-200'
-                            }`}
-                          >
-                            {match.awayTeam.name}
-                          </span>
-                          <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} size="md" />
-                        </div>
+                        )}
+                        <span dir="ltr" className="font-mono-tabular">
+                          {numericDateStr}
+                        </span>
+                        <span style={{ color: theme.primary }}>{dayName}</span>
                       </div>
-                    </motion.div>
-                  );
-                })}
-              </motion.div>
-            </AnimatePresence>
-          )}
-        </div>
-      </section>
-    </div>
+
+                      {/* Row 3: Stadium / Venue */}
+                      <div className="inline-flex items-center justify-center gap-1 text-[11px] xl:text-xs text-slate-500 dark:text-slate-400 max-w-full truncate">
+                        <MapPin
+                          className="w-3 h-3 shrink-0"
+                          style={{ color: isLiveMatch ? '#EF4444' : theme.primary }}
+                        />
+                        <span className="truncate">{venueText}</span>
+                      </div>
+                    </div>
+
+                    {/* RIGHT LARGE CIRCULAR TEAM CREST */}
+                    <div
+                      className="w-20 h-20 xl:w-24 xl:h-24 rounded-full bg-white dark:bg-slate-900 border-2 p-3 flex items-center justify-center shrink-0 shadow-sm"
+                      style={{
+                        borderColor: isLiveMatch
+                          ? 'rgba(239, 68, 68, 0.6)'
+                          : theme.borderAccent,
+                      }}
+                    >
+                      <img
+                        src={match.awayTeam.logo}
+                        alt={match.awayTeam.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain select-none"
+                      />
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
+        )}
+      </div>
+    </section>
   );
 }

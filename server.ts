@@ -620,6 +620,167 @@ function computeBestTeam(
   };
 }
 
+interface ClubProfileInfo {
+  foundedYear: string | null;
+  stadium: string | null;
+  stadiumCapacity: string | null;
+  manager: string | null;
+  achievements: string[];
+}
+
+const clubProfileCache = new Map<string, { data: ClubProfileInfo; expiresAt: number }>();
+
+function cleanWikiValue(raw?: string): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .replace(/<ref[\s\S]*?<\/ref>/gi, '')
+    .replace(/<ref[^>]*\/>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+    .replace(/\{\{(?:nowrap|small|lang[^|]*)\|([^}]+)\}\}/gi, '$1')
+    .replace(/\{\{[^}]*\}\}/g, '')
+    .replace(/<br\s*\/?>/gi, ', ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned || cleaned === 'undefined') return null;
+  return cleaned.split(',')[0].trim() || null;
+}
+
+async function fetchClubProfile(teamName: string): Promise<ClubProfileInfo> {
+  const cacheKey = teamName.trim().toLowerCase();
+  const cached = clubProfileCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+
+  const profile: ClubProfileInfo = {
+    foundedYear: null,
+    stadium: null,
+    stadiumCapacity: null,
+    manager: null,
+    achievements: [],
+  };
+
+  try {
+    const searchQuery = `${teamName} football club`;
+    const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+      searchQuery
+    )}&gsrlimit=1&prop=extracts|revisions&exintro=1&explaintext=1&rvprop=content&rvslots=main&rvsection=0&redirects=1&format=json`;
+
+    const [wikiRes, sportsDbRes] = await Promise.all([
+      fetchJsonWithTimeout<{
+        query?: {
+          pages?: Record<
+            string,
+            {
+              title?: string;
+              extract?: string;
+              revisions?: Array<{ slots?: { main?: { '*'?: string } } }>;
+            }
+          >;
+        };
+      }>(
+        wikiUrl,
+        { 'User-Agent': 'KurdishFootballBroadcast/1.0 (https://github.com)' },
+        2800
+      ),
+      fetchJsonWithTimeout<{
+        teams?: Array<{
+          strSport?: string;
+          intFormedYear?: string;
+          strStadium?: string;
+          intStadiumCapacity?: string;
+        }>;
+      }>(
+        `https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(
+          teamName
+        )}`,
+        {},
+        2500
+      ),
+    ]);
+
+    const sportsTeam =
+      sportsDbRes.data?.teams?.find((t) => t.strSport === 'Soccer') ||
+      sportsDbRes.data?.teams?.[0];
+    if (sportsTeam) {
+      if (sportsTeam.intFormedYear && /^\d{4}$/.test(sportsTeam.intFormedYear)) {
+        profile.foundedYear = sportsTeam.intFormedYear;
+      }
+      if (sportsTeam.strStadium) {
+        profile.stadium = sportsTeam.strStadium;
+      }
+      if (sportsTeam.intStadiumCapacity && Number(sportsTeam.intStadiumCapacity) > 0) {
+        profile.stadiumCapacity = Number(sportsTeam.intStadiumCapacity).toLocaleString('en-US');
+      }
+    }
+
+    const pages = wikiRes.data?.query?.pages || {};
+    const page = Object.values(pages)[0];
+    if (page) {
+      const infobox = page.revisions?.[0]?.slots?.main?.['*'] || '';
+      const foundedMatch = infobox.match(/founded\s*=\s*[\s\S]{0,120}?((?:18|19|20)\d{2})/i);
+      if (foundedMatch?.[1]) {
+        profile.foundedYear = foundedMatch[1];
+      }
+      const groundMatch = infobox.match(/(?:ground|stadium)\s*=\s*([^\n]+)/i);
+      const parsedGround = cleanWikiValue(groundMatch?.[1]);
+      if (parsedGround) {
+        profile.stadium = parsedGround;
+      }
+      const capMatch = infobox.match(/capacity\s*=\s*([\d,]{3,9})/i);
+      if (capMatch?.[1]) {
+        profile.stadiumCapacity = capMatch[1];
+      }
+      const mgrMatch = infobox.match(/(?:manager|coach)\s*=\s*([^\n]+)/i);
+      const parsedMgr = cleanWikiValue(mgrMatch?.[1]);
+      if (parsedMgr) {
+        profile.manager = parsedMgr;
+      }
+
+      const extract = (page.extract || '').replace(/\s+/g, ' ').trim();
+      if (extract) {
+        const sentences = extract
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length > 20 && s.length < 240);
+        const honorSentences = sentences.filter((s) =>
+          /(won|titles?|cups?|championships?|champions league|troph|most successful|record|honours)/i.test(
+            s
+          )
+        );
+        profile.achievements = honorSentences.slice(0, 3);
+      }
+    }
+  } catch {
+    // non-fatal club enrichment fallback
+  }
+
+  clubProfileCache.set(cacheKey, {
+    data: profile,
+    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+  });
+  return profile;
+}
+
+async function computeBestTeamWithProfile(
+  standings: StandingRow[],
+  cleanSheets?: number | null
+): Promise<BestTeamStats | null> {
+  const base = computeBestTeam(standings, cleanSheets);
+  if (!base) return null;
+  const profile = await fetchClubProfile(base.teamName);
+  return {
+    ...base,
+    foundedYear: profile.foundedYear,
+    stadium: profile.stadium,
+    stadiumCapacity: profile.stadiumCapacity,
+    manager: profile.manager,
+    achievements: profile.achievements,
+  };
+}
+
 function getLeagueQualificationFallback(leagueId: number, rank: number, totalTeams: number): string {
   if (leagueId === 140) {
     // La Liga (5 UCL spots with European Performance Spot, 6 UEL, 7 UECL, bottom 3 relegation)
@@ -1064,7 +1225,7 @@ async function fetchEspnPlayerLeaders(
   const mapLeaders = (statName: string): PlayerStatItem[] => {
     const group = res.data?.stats?.find((s) => s.name === statName);
     if (!group?.leaders) return [];
-    return group.leaders.slice(0, 7).map((entry, idx) => {
+    return group.leaders.slice(0, 10).map((entry, idx) => {
       const statsMap = new Map<string, number>();
       (entry.athlete?.statistics || []).forEach((st) => {
         if (st.name && typeof st.value === 'number') {
@@ -1090,7 +1251,7 @@ async function fetchEspnPlayerLeaders(
     });
   };
 
-  const topScorers = await enrichEspnPlayers(mapLeaders('goalsLeaders'), espnSlug, 7);
+  const topScorers = await enrichEspnPlayers(mapLeaders('goalsLeaders'), espnSlug, 10);
   const topAssists: PlayerStatItem[] = [];
 
   const payload = { topScorers, topAssists };
@@ -1445,7 +1606,7 @@ async function fetchBbcFallbackBundle(
         rating: null,
       };
     };
-    const rawScorers = (sObj?.topScorers || []).slice(0, 7).map(mapBbcPlayer);
+    const rawScorers = (sObj?.topScorers || []).slice(0, 10).map(mapBbcPlayer);
     topScorers = await Promise.all(
       rawScorers.map(async (p) => {
         const photo = await fetchPlayerPhotoFromWiki(p.playerName);
@@ -1475,7 +1636,7 @@ async function fetchBbcFallbackBundle(
     upcomingMatches,
     topScorers,
     topAssists,
-    bestTeam: computeBestTeam(standings, null),
+    bestTeam: await computeBestTeamWithProfile(standings, null),
     injuries: [],
     transfers: [],
     transferHeadlines,
@@ -1920,7 +2081,7 @@ async function fetchIraqStarsLeagueBundle(
         rating: null,
       });
     }
-    const sliced = topScorers.slice(0, 7);
+    const sliced = topScorers.slice(0, 10);
     topScorers = await Promise.all(
       sliced.map(async (p) => {
         const photo = await fetchPlayerPhotoFromWiki(p.playerName);
@@ -1949,7 +2110,7 @@ async function fetchIraqStarsLeagueBundle(
     upcomingMatches,
     topScorers,
     topAssists: [],
-    bestTeam: computeBestTeam(standings, null),
+    bestTeam: await computeBestTeamWithProfile(standings, null),
     injuries: [],
     transfers: [],
     transferHeadlines,
@@ -2163,7 +2324,7 @@ async function fetchEspnFallbackBundle(
     upcomingMatches,
     topScorers: leaderStats.topScorers,
     topAssists: leaderStats.topAssists,
-    bestTeam: computeBestTeam(standings, null),
+    bestTeam: await computeBestTeamWithProfile(standings, null),
     injuries: [],
     transfers: [],
     transferHeadlines,
@@ -2288,7 +2449,7 @@ async function fetchApiFootballPlayerLeaders(
   });
 
   const enrichedScorers = await Promise.all(
-    mapped.slice(0, 7).map(async (p) => {
+    mapped.slice(0, 10).map(async (p) => {
       if (p.playerPhoto) return p;
       const photo = await fetchPlayerPhotoFromWiki(p.playerName);
       return photo ? { ...p, playerPhoto: photo } : p;
@@ -2526,7 +2687,7 @@ async function fetchLeagueBundle(leagueId: number): Promise<LeagueBundle> {
       upcomingMatches,
       topScorers: leaders.topScorers,
       topAssists: leaders.topAssists,
-      bestTeam: computeBestTeam(standings, null),
+      bestTeam: await computeBestTeamWithProfile(standings, null),
       injuries,
       transfers,
       transferHeadlines,
