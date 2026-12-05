@@ -14,7 +14,13 @@ import {
   Cloud,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { ApiLeagueSearchResult, LeagueConfig, ScreenMode, ThemeMode } from '../types/football.ts';
+import type {
+  ApiLeagueSearchResult,
+  FontFamilyMode,
+  LeagueConfig,
+  ScreenMode,
+  ThemeMode,
+} from '../types/football.ts';
 import { ALL_KNOWN_LEAGUES, EXTRA_LEAGUE_PRESETS } from '../data/leagues.ts';
 import { useFirebase } from '../context/FirebaseContext.tsx';
 import { TeamLogo } from './TeamLogo.tsx';
@@ -34,6 +40,8 @@ interface LeagueManagerModalProps {
   onChangeLang: (lang: 'ckb' | 'en') => void;
   themeMode: ThemeMode;
   onChangeThemeMode: (mode: ThemeMode) => void;
+  fontFamily: FontFamilyMode;
+  onChangeFontFamily: (font: FontFamilyMode) => void;
 }
 
 export function LeagueManagerModal({
@@ -51,6 +59,8 @@ export function LeagueManagerModal({
   onChangeLang,
   themeMode,
   onChangeThemeMode,
+  fontFamily,
+  onChangeFontFamily,
 }: LeagueManagerModalProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<ApiLeagueSearchResult[]>([]);
@@ -434,6 +444,38 @@ export function LeagueManagerModal({
                       }`}
                     >
                       English
+                    </button>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    {lang === 'ckb' ? 'جۆری فۆنت (Font)' : 'Display Font'}
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => onChangeFontFamily('kurdistan24')}
+                      style={{ fontFamily: '"Kurdistan 24 Bold", "IBM Plex Sans Arabic", sans-serif' }}
+                      className={`py-2 px-3 text-xs rounded-md transition-colors flex items-center justify-center gap-2 ${
+                        fontFamily === 'kurdistan24'
+                          ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span>Kurdistan 24 Bold</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeFontFamily('times')}
+                      style={{ fontFamily: '"Times New Roman", Times, serif' }}
+                      className={`py-2 px-3 text-xs rounded-md transition-colors flex items-center justify-center gap-2 ${
+                        fontFamily === 'times'
+                          ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span>Times New Roman</span>
                     </button>
                   </div>
                 </div>

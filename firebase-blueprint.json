@@ -34,6 +34,12 @@
           "enum": ["dark", "light"],
           "maxLength": 16
         },
+        "fontFamily": {
+          "type": "string",
+          "description": "Selected display font family.",
+          "enum": ["kurdistan24", "times"],
+          "maxLength": 24
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

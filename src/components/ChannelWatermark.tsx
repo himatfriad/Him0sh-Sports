@@ -5,6 +5,8 @@ import type { LeagueTheme } from '../types/football.ts';
 interface ChannelWatermarkProps {
   theme: LeagueTheme;
   compact?: boolean;
+  onOpenSettings?: () => void;
+  lang?: 'ckb' | 'en';
 }
 
 const YOUTUBE_LOGO_SRC = '/assets/him0sh-logo.png';
@@ -14,11 +16,15 @@ const NAME_VISIBLE_MS = 5000;
 const IDLE_INTERVAL_MS = 12000;
 const INITIAL_DELAY_MS = 1200;
 
-export function ChannelWatermark({ theme, compact = false }: ChannelWatermarkProps) {
+export function ChannelWatermark({
+  theme,
+  compact = false,
+  onOpenSettings,
+  lang = 'ckb',
+}: ChannelWatermarkProps) {
   const prefersReducedMotion = useReducedMotion();
   const [isSpinning, setIsSpinning] = useState(false);
   const [showName, setShowName] = useState(false);
-  const [cycleTrigger, setCycleTrigger] = useState(0);
 
   useEffect(() => {
     if (prefersReducedMotion) {
@@ -59,23 +65,20 @@ export function ChannelWatermark({ theme, compact = false }: ChannelWatermarkPro
       if (hideTimer) clearTimeout(hideTimer);
       if (nextTimer) clearTimeout(nextTimer);
     };
-  }, [prefersReducedMotion, cycleTrigger]);
+  }, [prefersReducedMotion]);
 
-  const handleReplay = () => {
-    if (prefersReducedMotion || isSpinning || showName) return;
-    setIsSpinning(false);
-    setShowName(false);
-    setCycleTrigger((t) => t + 1);
+  const handleLogoClick = () => {
+    onOpenSettings?.();
   };
 
   return (
     <div dir="ltr" className="relative flex items-center shrink-0 select-none">
-      {/* Transparent Borderless YouTube Logo (360-degree self-rotation) */}
+      {/* Transparent Borderless YouTube Logo (360-degree self-rotation; click opens Settings) */}
       <motion.button
         type="button"
-        onClick={handleReplay}
-        aria-label="Him0sh Channel"
-        title="Him0sh"
+        onClick={handleLogoClick}
+        aria-label={lang === 'ckb' ? 'ڕێکخستنەکان' : 'Open Settings'}
+        title={lang === 'ckb' ? 'Him0sh · کردنەوەی ڕێکخستنەکان' : 'Him0sh · Open Settings'}
         className={`relative z-20 p-0 bg-transparent border-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 shrink-0 flex items-center justify-center ${
           compact ? 'w-9 h-9' : 'w-11 h-11'
         }`}

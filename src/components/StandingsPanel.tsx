@@ -16,6 +16,7 @@ interface StandingsPanelProps {
   secondsLeft: number;
   rotationSeconds: number;
   leagueId: number;
+  isMobile?: boolean;
 }
 
 export function StandingsPanel({
@@ -25,11 +26,11 @@ export function StandingsPanel({
   seasonLabel,
   currentRound,
   lang,
-  apiConfigured,
   theme,
   secondsLeft,
   rotationSeconds,
   leagueId,
+  isMobile = false,
 }: StandingsPanelProps) {
   const [manualPage, setManualPage] = useState<number | null>(null);
   const pageSize = 10;
@@ -64,27 +65,29 @@ export function StandingsPanel({
   };
 
   const displaySeason = seasonLabel || (season ? String(season) : '');
+  const gridColsClass =
+    'grid grid-cols-[30px_minmax(0,1fr)_28px_26px_26px_26px_34px_38px] items-center gap-1';
 
   return (
     <section
       dir={lang === 'ckb' ? 'rtl' : 'ltr'}
-      className="flex flex-col h-full bg-white dark:bg-[#0D131F] border rounded-xl overflow-hidden shadow-sm dark:shadow-none transition-colors duration-500"
+      className="flex flex-col h-full bg-white/95 dark:bg-[#0D131F]/95 border rounded-2xl overflow-hidden shadow-sm dark:shadow-none transition-colors duration-500"
       style={{ borderColor: theme.borderAccent }}
     >
       {/* Header */}
       <div
-        className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800/80 transition-colors duration-500"
+        className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-500 shrink-0"
         style={{ backgroundColor: theme.surfaceTint }}
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           <Trophy className="w-4 h-4 shrink-0" style={{ color: theme.primary }} />
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate leading-normal">
             {lang === 'ckb' ? 'خشتەی خولەکە' : 'League Table'}
           </h2>
           {displaySeason && (
             <span
               dir={lang === 'ckb' ? 'rtl' : 'ltr'}
-              className="px-1.5 py-0.5 rounded bg-slate-200/75 dark:bg-slate-800/85 border border-slate-300/70 dark:border-slate-700/80 text-[10px] font-semibold text-slate-700 dark:text-slate-200 font-mono-tabular shrink-0"
+              className="px-2 py-0.5 rounded-md bg-slate-200/75 dark:bg-slate-800/85 border border-slate-300/70 dark:border-slate-700/80 text-[10px] font-semibold text-slate-700 dark:text-slate-200 font-mono-tabular shrink-0"
             >
               {lang === 'ckb' ? `وەرزی ${displaySeason}` : `Season ${displaySeason}`}
             </span>
@@ -92,7 +95,7 @@ export function StandingsPanel({
           {typeof currentRound === 'number' && currentRound > 0 && (
             <span
               dir={lang === 'ckb' ? 'rtl' : 'ltr'}
-              className="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono-tabular shrink-0 border"
+              className="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono-tabular shrink-0 border"
               style={{
                 backgroundColor: theme.surfaceTint,
                 borderColor: theme.borderAccent,
@@ -116,7 +119,7 @@ export function StandingsPanel({
                   type="button"
                   dir="ltr"
                   onClick={() => setManualPage(idx)}
-                  className={`px-2 py-0.5 text-[11px] font-mono-tabular rounded border transition-colors ${
+                  className={`px-2 py-0.5 text-[11px] font-mono-tabular rounded-md border transition-colors ${
                     isSelected
                       ? 'text-slate-900 dark:text-white font-semibold'
                       : 'text-slate-500 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/70'
@@ -138,12 +141,30 @@ export function StandingsPanel({
         )}
       </div>
 
-      {/* Animated Table Content (10 teams per page) */}
-      <div className="flex-1 min-h-0 overflow-y-auto broadcast-scroll px-3 py-1.5 overflow-x-hidden">
+      {/* Column Headers */}
+      {standings.length > 0 && (
+        <div
+          className={`${gridColsClass} px-3 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#0A101C]/70 shrink-0`}
+        >
+          <span className="text-start">#</span>
+          <span className="text-start">{lang === 'ckb' ? 'یانە' : 'Club'}</span>
+          <span className="text-center">{lang === 'ckb' ? 'ی' : 'P'}</span>
+          <span className="text-center">{lang === 'ckb' ? 'ب' : 'W'}</span>
+          <span className="text-center">{lang === 'ckb' ? 'یە' : 'D'}</span>
+          <span className="text-center">{lang === 'ckb' ? 'د' : 'L'}</span>
+          <span className="text-center">{lang === 'ckb' ? 'ج' : 'GD'}</span>
+          <span className="text-end text-slate-800 dark:text-slate-200">
+            {lang === 'ckb' ? 'خاڵ' : 'PTS'}
+          </span>
+        </div>
+      )}
+
+      {/* Balanced Soft Full-Height Rows (10 teams cleanly spaced) */}
+      <div className="flex-1 min-h-0 px-2.5 py-2 overflow-y-auto broadcast-scroll overflow-x-hidden flex flex-col">
         {loading && standings.length === 0 ? (
-          <div className="space-y-2 py-2">
+          <div className="flex-1 grid grid-rows-10 gap-1.5">
             {Array.from({ length: 10 }).map((_, i) => (
-              <div key={i} className="h-8 rounded bg-slate-200 dark:bg-slate-800/50 animate-pulse" />
+              <div key={i} className="rounded-xl bg-slate-200/80 dark:bg-slate-800/45 animate-pulse" />
             ))}
           </div>
         ) : standings.length === 0 ? (
@@ -166,119 +187,99 @@ export function StandingsPanel({
             </p>
           </motion.div>
         ) : (
-          <table className="w-full text-xs border-collapse">
-            <thead>
-              <tr className="text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
-                <th className="py-1.5 px-1 text-start font-medium w-8">#</th>
-                <th className="py-1.5 px-1 text-start font-medium">
-                  {lang === 'ckb' ? 'یانە' : 'Club'}
-                </th>
-                <th className="py-1.5 px-1 text-center font-medium w-7">
-                  {lang === 'ckb' ? 'ی' : 'P'}
-                </th>
-                <th className="py-1.5 px-1 text-center font-medium w-7">
-                  {lang === 'ckb' ? 'ب' : 'W'}
-                </th>
-                <th className="py-1.5 px-1 text-center font-medium w-7">
-                  {lang === 'ckb' ? 'یە' : 'D'}
-                </th>
-                <th className="py-1.5 px-1 text-center font-medium w-7">
-                  {lang === 'ckb' ? 'د' : 'L'}
-                </th>
-                <th className="py-1.5 px-1 text-center font-medium w-9">
-                  {lang === 'ckb' ? 'ج' : 'GD'}
-                </th>
-                <th className="py-1.5 px-1 text-end font-semibold text-slate-800 dark:text-slate-200 w-9">
-                  {lang === 'ckb' ? 'خ' : 'PTS'}
-                </th>
-              </tr>
-            </thead>
-            <AnimatePresence mode="wait">
-              <motion.tbody
-                key={`${leagueId}-page-${activePage}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="divide-y divide-slate-200/80 dark:divide-slate-800/50"
-              >
-                {visibleRows.map((row, idx) => (
-                  <motion.tr
-                    key={row.teamId}
-                    initial={{ opacity: 0, x: lang === 'ckb' ? 14 : -14 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{
-                      duration: 0.24,
-                      delay: idx * 0.025,
-                      ease: [0.16, 1, 0.3, 1],
-                    }}
-                    className="hover:bg-slate-100/80 dark:hover:bg-slate-800/35 transition-colors"
-                  >
-                    <td className="py-1.5 px-1">
-                      <span
-                        className={`inline-flex items-center justify-center w-6 h-5 rounded text-[11px] font-mono-tabular font-semibold border ${getRankBadgeClass(
-                          row.rank,
-                          row.description
-                        )}`}
-                      >
-                        {row.rank}
-                      </span>
-                    </td>
-                    <td className="py-1.5 px-1">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <TeamLogo src={row.teamLogo} name={row.teamName} size="sm" />
-                        <span className="text-[13px] xl:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[145px] xl:max-w-[195px]">
-                          {row.teamName}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-1.5 px-1 text-center font-mono-tabular text-slate-700 dark:text-slate-300">
-                      {row.played}
-                    </td>
-                    <td className="py-1.5 px-1 text-center font-mono-tabular text-slate-600 dark:text-slate-400">
-                      {row.win}
-                    </td>
-                    <td className="py-1.5 px-1 text-center font-mono-tabular text-slate-600 dark:text-slate-400">
-                      {row.draw}
-                    </td>
-                    <td className="py-1.5 px-1 text-center font-mono-tabular text-slate-600 dark:text-slate-400">
-                      {row.loss}
-                    </td>
-                    <td
-                      className={`py-1.5 px-1 text-center font-mono-tabular ${
-                        row.goalDiff > 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : row.goalDiff < 0
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-slate-500 dark:text-slate-400'
-                      }`}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${leagueId}-page-${activePage}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className={
+                isMobile
+                  ? 'flex flex-col gap-1.5'
+                  : 'flex-1 min-h-0 grid grid-rows-10 gap-1.5'
+              }
+            >
+              {visibleRows.map((row, idx) => (
+                <motion.div
+                  key={row.teamId}
+                  initial={{ opacity: 0, x: lang === 'ckb' ? 12 : -12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{
+                    duration: 0.24,
+                    delay: idx * 0.025,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className={`${gridColsClass} px-2 py-1 rounded-xl border border-slate-200/70 dark:border-slate-800/65 bg-slate-50/75 dark:bg-white/[0.025] hover:bg-slate-100/90 dark:hover:bg-white/[0.05] transition-colors min-h-[38px]`}
+                >
+                  <div>
+                    <span
+                      className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] font-mono-tabular font-bold border ${getRankBadgeClass(
+                        row.rank,
+                        row.description
+                      )}`}
                     >
-                      {row.goalDiff > 0 ? `+${row.goalDiff}` : row.goalDiff}
-                    </td>
-                    <td className="py-1.5 px-1 text-end font-mono-tabular font-bold text-slate-900 dark:text-white text-[13px]">
+                      {row.rank}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <TeamLogo src={row.teamLogo} name={row.teamName} size="md" />
+                    <span className="text-[13.5px] xl:text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate leading-normal py-0.5">
+                      {row.teamName}
+                    </span>
+                  </div>
+
+                  <span className="text-center font-mono-tabular text-xs font-medium text-slate-700 dark:text-slate-300">
+                    {row.played}
+                  </span>
+                  <span className="text-center font-mono-tabular text-xs text-slate-600 dark:text-slate-400">
+                    {row.win}
+                  </span>
+                  <span className="text-center font-mono-tabular text-xs text-slate-600 dark:text-slate-400">
+                    {row.draw}
+                  </span>
+                  <span className="text-center font-mono-tabular text-xs text-slate-600 dark:text-slate-400">
+                    {row.loss}
+                  </span>
+                  <span
+                    className={`text-center font-mono-tabular text-xs font-semibold ${
+                      row.goalDiff > 0
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : row.goalDiff < 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {row.goalDiff > 0 ? `+${row.goalDiff}` : row.goalDiff}
+                  </span>
+                  <div className="flex justify-end">
+                    <span
+                      className="inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-lg font-mono-tabular font-bold text-[13px] text-slate-900 dark:text-white border border-slate-200/80 dark:border-slate-700/70 bg-white/80 dark:bg-slate-900/80"
+                    >
                       {row.points}
-                    </td>
-                  </motion.tr>
-                ))}
-              </motion.tbody>
-            </AnimatePresence>
-          </table>
+                    </span>
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
+          </AnimatePresence>
         )}
       </div>
 
       {/* Footer legend */}
       {standings.length > 0 && (
-        <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-[#0A0F1A] flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+        <div className="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0A0F1A] flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
               {lang === 'ckb' ? 'چامپیۆنزلیگ (1-4)' : 'UCL (1-4)'}
             </span>
             <span aria-hidden="true">·</span>
-            <span className="text-sky-600 dark:text-sky-400 font-medium">
+            <span className="text-sky-600 dark:text-sky-400 font-semibold">
               {lang === 'ckb' ? 'ئەوروپا (5-6)' : 'UEL (5-6)'}
             </span>
             <span aria-hidden="true">·</span>
-            <span className="text-rose-600 dark:text-rose-400 font-medium">
+            <span className="text-rose-600 dark:text-rose-400 font-semibold">
               {lang === 'ckb' ? 'دابەزین' : 'Relegation'}
             </span>
           </div>

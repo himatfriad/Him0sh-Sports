@@ -52,6 +52,7 @@ service cloud.firestore {
           'screenMode',
           'lang',
           'themeMode',
+          'fontFamily',
           'createdAt',
           'updatedAt'
         ])
@@ -73,6 +74,12 @@ service cloud.firestore {
         && data.themeMode.size() >= 4
         && data.themeMode.size() <= 16
         && data.themeMode in ['dark', 'light']
+        && (!('fontFamily' in data) || (
+          data.fontFamily is string
+          && data.fontFamily.size() >= 4
+          && data.fontFamily.size() <= 24
+          && data.fontFamily in ['kurdistan24', 'times']
+        ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -193,6 +200,7 @@ service cloud.firestore {
           'screenMode',
           'lang',
           'themeMode',
+          'fontFamily',
           'updatedAt'
         ]);
 

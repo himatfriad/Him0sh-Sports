@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LogIn,
   Maximize2,
   Minimize2,
   Pause,
   Play,
-  SlidersHorizontal,
   SkipForward,
-  User as UserIcon,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ALL_KNOWN_LEAGUES, DEFAULT_LEAGUES } from './data/leagues.ts';
@@ -38,7 +35,6 @@ import { BottomBroadcastTicker } from './components/BottomBroadcastTicker.tsx';
 import { LeagueManagerModal } from './components/LeagueManagerModal.tsx';
 import { ChannelWatermark } from './components/ChannelWatermark.tsx';
 import { TopLeagueQueueBox } from './components/TopLeagueQueueBox.tsx';
-import { getContrastTextColor } from './utils/contrast.ts';
 
 const STORAGE_LEAGUES_KEY = 'kurdish_football_broadcast_leagues_v2';
 const STORAGE_SETTINGS_KEY = 'kurdish_football_broadcast_settings_v2';
@@ -48,6 +44,7 @@ const DEFAULT_SETTINGS: BroadcastSettings = {
   screenMode: '16x9',
   lang: 'ckb',
   themeMode: 'dark',
+  fontFamily: 'kurdistan24',
 };
 
 function mergeSavedLeaguesWithDefaults(saved: LeagueConfig[]): LeagueConfig[] {
@@ -108,6 +105,7 @@ function loadInitialSettings(): BroadcastSettings {
       screenMode,
       lang: parsed.lang === 'en' ? 'en' : 'ckb',
       themeMode: parsed.themeMode === 'light' ? 'light' : 'dark',
+      fontFamily: parsed.fontFamily === 'times' ? 'times' : 'kurdistan24',
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -128,7 +126,7 @@ export default function App() {
   const [loadingLeagueId, setLoadingLeagueId] = useState<number | null>(null);
   const [globalLive, setGlobalLive] = useState<LiveGlobalResponse | null>(null);
 
-  const { user, authReady, authBusy, signInWithGoogle, reportFatalError } = useFirebase();
+  const { user, authReady, reportFatalError } = useFirebase();
   const [cloudReadyUid, setCloudReadyUid] = useState<string | null>(null);
 
   const prefetchedRef = useRef<Set<number>>(new Set());
@@ -159,6 +157,10 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.themeMode === 'dark');
   }, [settings.themeMode]);
+
+  useEffect(() => {
+    document.documentElement.dataset.font = settings.fontFamily;
+  }, [settings.fontFamily]);
 
   useEffect(() => {
     try {
@@ -462,7 +464,12 @@ export default function App() {
               <div className="flex flex-col gap-2">
                 {/* Top Row: Top-Left YouTube Logo + Top-Right Active League Title */}
                 <div className="w-full flex items-center justify-between gap-2">
-                  <ChannelWatermark theme={activeTheme} compact />
+                  <ChannelWatermark
+                    theme={activeTheme}
+                    compact
+                    onOpenSettings={() => setManagerOpen(true)}
+                    lang={settings.lang}
+                  />
 
                   {/* Active League Brand (Always Right-Aligned) */}
                   <div
@@ -568,48 +575,6 @@ export default function App() {
                     </motion.button>
 
                     <motion.button
-                      whileTap={{ scale: 0.95 }}
-                      type="button"
-                      onClick={() => setManagerOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                      style={{
-                        backgroundColor: activeTheme.primary,
-                        color: getContrastTextColor(activeTheme.primary),
-                      }}
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
-                      <span>{settings.lang === 'ckb' ? 'خولەکان' : 'Leagues'}</span>
-                    </motion.button>
-
-                    <motion.button
-                      whileTap={{ scale: 0.92 }}
-                      type="button"
-                      disabled={authBusy}
-                      onClick={() => (user ? setManagerOpen(true) : void signInWithGoogle())}
-                      title={
-                        user
-                          ? user.displayName || 'Google Account'
-                          : settings.lang === 'ckb'
-                            ? 'چوونەژوورەوە بە گووگڵ'
-                            : 'Sign in with Google'
-                      }
-                      className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
-                    >
-                      {user?.photoURL ? (
-                        <img
-                          src={user.photoURL}
-                          alt={user.displayName || 'Account'}
-                          className="w-5 h-5 rounded-full object-cover"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : user ? (
-                        <UserIcon className="w-4 h-4 text-emerald-500" />
-                      ) : (
-                        <LogIn className="w-4 h-4" />
-                      )}
-                    </motion.button>
-
-                    <motion.button
                       whileTap={{ scale: 0.92 }}
                       type="button"
                       onClick={handleToggleFullscreen}
@@ -642,9 +607,13 @@ export default function App() {
               </div>
             ) : (
               <div className="flex flex-wrap lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3">
-                {/* LEFT GROUP: Top-Left YouTube Logo + Clock & Controls */}
+                {/* LEFT GROUP: Top-Left YouTube Logo (Opens Settings) + Clock & Controls */}
                 <div className="flex items-center gap-2.5 shrink-0 justify-self-start">
-                  <ChannelWatermark theme={activeTheme} />
+                  <ChannelWatermark
+                    theme={activeTheme}
+                    onOpenSettings={() => setManagerOpen(true)}
+                    lang={settings.lang}
+                  />
 
                   <div className="flex items-center shrink-0 gap-2">
                     <motion.button
@@ -659,48 +628,6 @@ export default function App() {
                       ) : (
                         <Maximize2 className="w-4 h-4" />
                       )}
-                    </motion.button>
-
-                    <motion.button
-                      whileTap={{ scale: 0.92 }}
-                      type="button"
-                      disabled={authBusy}
-                      onClick={() => (user ? setManagerOpen(true) : void signInWithGoogle())}
-                      title={
-                        user
-                          ? user.displayName || 'Google Account'
-                          : settings.lang === 'ckb'
-                            ? 'چوونەژوورەوە بە گووگڵ'
-                            : 'Sign in with Google'
-                      }
-                      className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
-                    >
-                      {user?.photoURL ? (
-                        <img
-                          src={user.photoURL}
-                          alt={user.displayName || 'Account'}
-                          className="w-5 h-5 rounded-full object-cover"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : user ? (
-                        <UserIcon className="w-4 h-4 text-emerald-500" />
-                      ) : (
-                        <LogIn className="w-4 h-4" />
-                      )}
-                    </motion.button>
-
-                    <motion.button
-                      whileTap={{ scale: 0.95 }}
-                      type="button"
-                      onClick={() => setManagerOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                      style={{
-                        backgroundColor: activeTheme.primary,
-                        color: getContrastTextColor(activeTheme.primary),
-                      }}
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
-                      <span>{settings.lang === 'ckb' ? 'خولەکان' : 'Leagues'}</span>
                     </motion.button>
 
                     <motion.button
@@ -845,6 +772,7 @@ export default function App() {
                 secondsLeft={secondsLeft}
                 rotationSeconds={settings.rotationSeconds}
                 leagueId={activeLeague.id}
+                isMobile={isMobileMode}
               />
             </div>
 
@@ -925,6 +853,8 @@ export default function App() {
           onChangeLang={(lang) => setSettings((prev) => ({ ...prev, lang }))}
           themeMode={settings.themeMode}
           onChangeThemeMode={(themeMode) => setSettings((prev) => ({ ...prev, themeMode }))}
+          fontFamily={settings.fontFamily}
+          onChangeFontFamily={(fontFamily) => setSettings((prev) => ({ ...prev, fontFamily }))}
         />
       </div>
     </MotionConfig>

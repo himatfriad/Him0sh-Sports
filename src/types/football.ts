@@ -1,5 +1,6 @@
 export type ScreenMode = '16x9' | 'desktop' | 'mobile';
 export type ThemeMode = 'dark' | 'light';
+export type FontFamilyMode = 'kurdistan24' | 'times';
 
 export interface LeagueTheme {
   primary: string;

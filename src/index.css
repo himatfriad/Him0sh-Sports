@@ -1,11 +1,31 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "Kurdistan 24 Bold";
+  src:
+    url("/fonts/K24KurdishBold-Bold.woff") format("woff"),
+    url("/fonts/K24KurdishBold-Bold.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
-    --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
-    --font-display: "Barlow Condensed", "IBM Plex Sans Arabic", sans-serif;
+    --font-sans: "Kurdistan 24 Bold", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+    --font-display: "Kurdistan 24 Bold", "Barlow Condensed", "IBM Plex Sans Arabic", sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+
+  html[data-font="kurdistan24"] {
+    --font-sans: "Kurdistan 24 Bold", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+    --font-display: "Kurdistan 24 Bold", "Barlow Condensed", "IBM Plex Sans Arabic", sans-serif;
+  }
+
+  html[data-font="times"] {
+    --font-sans: "Times New Roman", Times, "IBM Plex Sans Arabic", serif;
+    --font-display: "Times New Roman", Times, "Barlow Condensed", serif;
   }
 
   html,

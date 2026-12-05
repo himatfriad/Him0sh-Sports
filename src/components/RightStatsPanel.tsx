@@ -34,7 +34,7 @@ function PlayerPortrait({
 
   return (
     <div
-      className="relative w-9 h-9 rounded-lg overflow-hidden border shrink-0 bg-slate-100 dark:bg-[#0A101C] flex items-center justify-center shadow-xs"
+      className="relative w-8 h-8 xl:w-9 xl:h-9 rounded-xl overflow-hidden border shrink-0 bg-slate-100 dark:bg-[#0A101C] flex items-center justify-center shadow-xs"
       style={{
         borderColor: rank === 1 ? theme.primary : theme.borderAccent,
       }}
@@ -49,7 +49,7 @@ function PlayerPortrait({
           className="w-full h-full object-cover object-top select-none"
         />
       ) : (
-        <User className="w-4.5 h-4.5 text-slate-400 dark:text-slate-500" />
+        <User className="w-4 h-4 text-slate-400 dark:text-slate-500" />
       )}
     </div>
   );
@@ -75,7 +75,7 @@ export function RightStatsPanel({
   leagueId,
   isMobile = false,
 }: RightStatsPanelProps) {
-  const players = topScorers.slice(0, 7);
+  const players = topScorers.slice(0, 6);
 
   const getRankStyle = (rank: number) => {
     if (rank === 1) {
@@ -95,32 +95,35 @@ export function RightStatsPanel({
     return undefined;
   };
 
+  const gridColsClass =
+    'grid grid-cols-[minmax(0,1fr)_24px_26px_28px_24px_24px] items-center gap-0.5';
+
   return (
     <div
       dir={lang === 'ckb' ? 'rtl' : 'ltr'}
       className={isMobile ? 'flex flex-col gap-2.5 w-full' : 'flex flex-col gap-2.5 h-full min-h-0'}
     >
-      {/* TOP RIGHT: UNIFIED PLAYER STATS TABLE (PHOTO + MATCHES, GOALS, ASSISTS, YELLOW, RED) */}
+      {/* TOP RIGHT: UNIFIED PLAYER STATS (6 EVEN ROWS, ZERO CLIPPING) */}
       <section
-        className={`flex flex-col bg-white dark:bg-[#0D131F] border rounded-xl overflow-hidden shadow-sm dark:shadow-none transition-colors duration-500 ${
-          isMobile ? 'min-h-[340px]' : 'flex-[1.35] min-h-0'
+        className={`flex flex-col bg-white/95 dark:bg-[#0D131F]/95 border rounded-2xl overflow-hidden shadow-sm dark:shadow-none transition-colors duration-500 ${
+          isMobile ? 'min-h-[320px]' : 'flex-[1.3] min-h-0'
         }`}
         style={{ borderColor: theme.borderAccent }}
       >
         <div
-          className="flex items-center justify-between px-3.5 py-2 border-b border-slate-200 dark:border-slate-800/80 transition-colors duration-500"
+          className="flex items-center justify-between px-3.5 py-2 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-500 shrink-0"
           style={{ backgroundColor: theme.surfaceTint }}
         >
           <div className="flex items-center gap-2 min-w-0">
             <Award className="w-4 h-4 shrink-0" style={{ color: theme.primary }} />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate leading-normal">
               {lang === 'ckb' ? 'ئاماری یاریزانان' : 'Player Stats'}
             </h2>
           </div>
 
           {players.length > 0 && (
             <span
-              className="text-[11px] font-mono-tabular font-semibold px-2 py-0.5 rounded bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shrink-0"
+              className="text-[11px] font-mono-tabular font-semibold px-2 py-0.5 rounded-md bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shrink-0"
               style={{ color: theme.primary }}
             >
               TOP {players.length}
@@ -128,13 +131,49 @@ export function RightStatsPanel({
           )}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto broadcast-scroll overflow-x-hidden">
+        {/* Column Header */}
+        {players.length > 0 && (
+          <div
+            className={`${gridColsClass} px-2.5 py-1.5 bg-slate-50/80 dark:bg-[#0A101C]/85 border-b border-slate-200/80 dark:border-slate-800/85 text-[10px] font-semibold text-slate-600 dark:text-slate-400 shrink-0`}
+          >
+            <span className="text-start">{lang === 'ckb' ? 'یاریزان' : 'Player'}</span>
+            <span title={lang === 'ckb' ? 'یاری' : 'Matches'} className="text-center">
+              {lang === 'ckb' ? 'ی' : 'M'}
+            </span>
+            <span
+              title={lang === 'ckb' ? 'گۆڵ' : 'Goals'}
+              className="text-center text-emerald-700 dark:text-emerald-400"
+            >
+              {lang === 'ckb' ? 'گ' : 'G'}
+            </span>
+            <span
+              title={lang === 'ckb' ? 'ئەسیست' : 'Assists'}
+              className="text-center text-sky-700 dark:text-sky-400"
+            >
+              {lang === 'ckb' ? 'ئە' : 'A'}
+            </span>
+            <span
+              title={lang === 'ckb' ? 'کارتی زەرد' : 'Yellow Cards'}
+              className="inline-flex items-center justify-center"
+            >
+              <CardIcon color="yellow" />
+            </span>
+            <span
+              title={lang === 'ckb' ? 'کارتی سۆر' : 'Red Cards'}
+              className="inline-flex items-center justify-center"
+            >
+              <CardIcon color="red" />
+            </span>
+          </div>
+        )}
+
+        <div className="flex-1 min-h-0 px-2 py-1.5 overflow-y-auto broadcast-scroll overflow-x-hidden flex flex-col">
           {loading && players.length === 0 ? (
-            <div className="space-y-2 p-2.5">
+            <div className="flex-1 grid grid-rows-6 gap-1.5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-11 rounded-lg bg-slate-200 dark:bg-slate-800/45 animate-pulse"
+                  className="rounded-xl bg-slate-200/80 dark:bg-slate-800/45 animate-pulse"
                 />
               ))}
             </div>
@@ -150,159 +189,116 @@ export function RightStatsPanel({
                 : 'Player leader stats unavailable for this league'}
             </motion.div>
           ) : (
-            <table className="w-full table-fixed border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-100/95 dark:bg-[#0A101C]/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800/90 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
-                <tr>
-                  <th className="py-2 ps-2.5 pe-1 text-start font-semibold">
-                    {lang === 'ckb' ? 'یاریزان' : 'Player'}
-                  </th>
-                  <th
-                    title={lang === 'ckb' ? 'یاری' : 'Matches'}
-                    className="py-2 px-0.5 text-center w-[28px]"
-                  >
-                    {lang === 'ckb' ? 'یاری' : 'M'}
-                  </th>
-                  <th
-                    title={lang === 'ckb' ? 'گۆڵ' : 'Goals'}
-                    className="py-2 px-0.5 text-center w-[28px] text-emerald-700 dark:text-emerald-400"
-                  >
-                    {lang === 'ckb' ? 'گۆڵ' : 'G'}
-                  </th>
-                  <th
-                    title={lang === 'ckb' ? 'ئەسیست' : 'Assists'}
-                    className="py-2 px-0.5 text-center w-[36px] text-sky-700 dark:text-sky-400"
-                  >
-                    {lang === 'ckb' ? 'ئەسیست' : 'A'}
-                  </th>
-                  <th
-                    title={lang === 'ckb' ? 'کارتی زەرد' : 'Yellow Cards'}
-                    className="py-2 px-0.5 text-center w-[30px] text-amber-600 dark:text-amber-300"
-                  >
-                    <span className="inline-flex items-center justify-center gap-0.5">
-                      <CardIcon color="yellow" />
-                      <span>{lang === 'ckb' ? 'زەرد' : 'Y'}</span>
-                    </span>
-                  </th>
-                  <th
-                    title={lang === 'ckb' ? 'کارتی سۆر' : 'Red Cards'}
-                    className="py-2 pe-2 ps-0.5 text-center w-[30px] text-rose-600 dark:text-rose-400"
-                  >
-                    <span className="inline-flex items-center justify-center gap-0.5">
-                      <CardIcon color="red" />
-                      <span>{lang === 'ckb' ? 'سۆر' : 'R'}</span>
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <AnimatePresence mode="wait">
-                <motion.tbody
-                  key={`players-table-${leagueId}`}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.18 }}
-                  className="divide-y divide-slate-200/80 dark:divide-slate-800/60"
-                >
-                  {players.map((player, idx) => {
-                    const rank = idx + 1;
-                    const rankStyle = getRankStyle(rank);
-                    return (
-                      <motion.tr
-                        key={`${player.playerId}-${idx}`}
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: 0.22,
-                          delay: idx * 0.03,
-                          ease: [0.16, 1, 0.3, 1],
-                        }}
-                        className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40 ${
-                          rank === 1 ? 'bg-slate-50/70 dark:bg-slate-900/40' : ''
-                        }`}
-                      >
-                        <td className="py-1.5 ps-2.5 pe-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                              className={`w-4.5 h-5 rounded inline-flex items-center justify-center font-mono-tabular text-[10px] font-bold border shrink-0 ${
-                                !rankStyle
-                                  ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700/70'
-                                  : ''
-                              }`}
-                              style={rankStyle}
-                            >
-                              {rank}
-                            </span>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`players-table-${leagueId}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className={
+                  isMobile
+                    ? 'flex flex-col gap-1.5'
+                    : 'flex-1 min-h-0 grid grid-rows-6 gap-1.5'
+                }
+              >
+                {players.map((player, idx) => {
+                  const rank = idx + 1;
+                  const rankStyle = getRankStyle(rank);
+                  return (
+                    <motion.div
+                      key={`${player.playerId}-${idx}`}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.22,
+                        delay: idx * 0.03,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      className={`${gridColsClass} px-2 py-1 rounded-xl border border-slate-200/70 dark:border-slate-800/65 bg-slate-50/75 dark:bg-white/[0.025] hover:bg-slate-100/90 dark:hover:bg-white/[0.05] transition-colors ${
+                        rank === 1 ? 'ring-1 ring-inset ring-slate-300/50 dark:ring-white/10' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`w-5 h-5 rounded-lg inline-flex items-center justify-center font-mono-tabular text-[10px] font-bold border shrink-0 ${
+                            !rankStyle
+                              ? 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700/70'
+                              : ''
+                          }`}
+                          style={rankStyle}
+                        >
+                          {rank}
+                        </span>
 
-                            <PlayerPortrait
-                              src={player.playerPhoto}
-                              name={player.playerName}
-                              rank={rank}
-                              theme={theme}
-                            />
+                        <PlayerPortrait
+                          src={player.playerPhoto}
+                          name={player.playerName}
+                          rank={rank}
+                          theme={theme}
+                        />
 
-                            <div className="min-w-0 flex-1">
-                              <div className="text-[12.5px] font-bold text-slate-900 dark:text-white truncate leading-tight">
-                                {player.playerName}
-                              </div>
-                              <div className="flex items-center gap-1 min-w-0 mt-0.5">
-                                <TeamLogo
-                                  src={player.teamLogo}
-                                  name={player.teamName}
-                                  size="xs"
-                                />
-                                <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                                  {player.teamName}
-                                </span>
-                              </div>
-                            </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[12.5px] xl:text-[13px] font-bold text-slate-900 dark:text-white truncate leading-snug">
+                            {player.playerName}
                           </div>
-                        </td>
+                          <div className="flex items-center gap-1 min-w-0">
+                            <TeamLogo
+                              src={player.teamLogo}
+                              name={player.teamName}
+                              size="xs"
+                            />
+                            <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate leading-snug">
+                              {player.teamName}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
 
-                        <td className="py-1.5 px-0.5 text-center font-mono-tabular text-[11.5px] font-semibold text-slate-700 dark:text-slate-300">
-                          {player.appearances}
-                        </td>
+                      <span className="text-center font-mono-tabular text-[11.5px] font-semibold text-slate-700 dark:text-slate-300">
+                        {player.appearances}
+                      </span>
 
-                        <td className="py-1.5 px-0.5 text-center font-mono-tabular">
-                          <span className="inline-flex items-center justify-center min-w-[22px] px-1 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[12px] font-bold">
-                            {player.goals}
-                          </span>
-                        </td>
+                      <div className="text-center font-mono-tabular">
+                        <span className="inline-flex items-center justify-center min-w-[22px] px-1 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 text-[12px] font-bold">
+                          {player.goals}
+                        </span>
+                      </div>
 
-                        <td className="py-1.5 px-0.5 text-center font-mono-tabular text-[11.5px] font-semibold text-sky-700 dark:text-sky-400">
-                          {player.assists}
-                        </td>
+                      <span className="text-center font-mono-tabular text-[11.5px] font-semibold text-sky-700 dark:text-sky-400">
+                        {player.assists}
+                      </span>
 
-                        <td className="py-1.5 px-0.5 text-center font-mono-tabular text-[11.5px] font-semibold text-amber-600 dark:text-amber-300">
-                          {player.yellowCards}
-                        </td>
+                      <span className="text-center font-mono-tabular text-[11.5px] font-semibold text-amber-600 dark:text-amber-300">
+                        {player.yellowCards}
+                      </span>
 
-                        <td className="py-1.5 pe-2 ps-0.5 text-center font-mono-tabular text-[11.5px] font-semibold text-rose-600 dark:text-rose-400">
-                          {player.redCards}
-                        </td>
-                      </motion.tr>
-                    );
-                  })}
-                </motion.tbody>
-              </AnimatePresence>
-            </table>
+                      <span className="text-center font-mono-tabular text-[11.5px] font-semibold text-rose-600 dark:text-rose-400">
+                        {player.redCards}
+                      </span>
+                    </motion.div>
+                  );
+                })}
+              </motion.div>
+            </AnimatePresence>
           )}
         </div>
       </section>
 
-      {/* BOTTOM RIGHT: BEST TEAM OF THE LEAGUE (ANIMATED SPOTLIGHT & STATS) */}
+      {/* BOTTOM RIGHT: BEST TEAM OF THE LEAGUE */}
       <section
-        className={`flex flex-col bg-white dark:bg-[#0D131F] border rounded-xl overflow-hidden shadow-sm dark:shadow-none transition-colors duration-500 ${
-          isMobile ? 'min-h-[215px]' : 'flex-[0.9] min-h-0'
+        className={`flex flex-col bg-white/95 dark:bg-[#0D131F]/95 border rounded-2xl overflow-hidden shadow-sm dark:shadow-none transition-colors duration-500 ${
+          isMobile ? 'min-h-[215px]' : 'flex-[0.85] min-h-0'
         }`}
         style={{ borderColor: theme.borderAccent }}
       >
         <div
-          className="flex items-center justify-between px-3.5 py-2 border-b border-slate-200 dark:border-slate-800/80 transition-colors duration-500"
+          className="flex items-center justify-between px-3.5 py-2 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-500 shrink-0"
           style={{ backgroundColor: theme.surfaceTint }}
         >
           <div className="flex items-center gap-2 min-w-0">
             <Crown className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate leading-normal">
               {lang === 'ckb' ? 'باشترین تیمی خولەکە' : 'Best Team in League'}
             </h2>
           </div>
@@ -316,9 +312,9 @@ export function RightStatsPanel({
           )}
         </div>
 
-        <div className="flex-1 min-h-0 p-3 flex flex-col justify-between overflow-hidden">
+        <div className="flex-1 min-h-0 p-2.5 flex flex-col justify-between overflow-hidden">
           {loading && !bestTeam ? (
-            <div className="h-full rounded-lg bg-slate-200 dark:bg-slate-800/45 animate-pulse" />
+            <div className="h-full rounded-xl bg-slate-200/80 dark:bg-slate-800/45 animate-pulse" />
           ) : !bestTeam ? (
             <div className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 text-center">
               {lang === 'ckb'
@@ -329,14 +325,14 @@ export function RightStatsPanel({
             <AnimatePresence mode="wait">
               <motion.div
                 key={`best-${leagueId}-${bestTeam.teamId}`}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
+                exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                className="h-full flex flex-col justify-between"
+                className="h-full flex flex-col justify-between gap-2"
               >
                 {/* Club Spotlight */}
-                <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-200 dark:border-slate-800/80">
+                <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
                   <div className="flex items-center gap-3 min-w-0">
                     <motion.div
                       initial={{ scale: 0.8, opacity: 0 }}
@@ -346,7 +342,7 @@ export function RightStatsPanel({
                       <TeamLogo src={bestTeam.teamLogo} name={bestTeam.teamName} size="lg" />
                     </motion.div>
                     <div className="min-w-0">
-                      <div className="text-[15px] sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                      <div className="text-[15px] sm:text-base font-bold text-slate-900 dark:text-white truncate leading-normal">
                         {bestTeam.teamName}
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono-tabular">
@@ -370,7 +366,7 @@ export function RightStatsPanel({
                 </div>
 
                 {/* 6-Cell Stat Grid */}
-                <div className="grid grid-cols-3 gap-2 pt-2.5">
+                <div className="flex-1 min-h-0 grid grid-cols-3 gap-1.5">
                   {[
                     {
                       value: `${bestTeam.winRate}%`,
@@ -415,15 +411,17 @@ export function RightStatsPanel({
                   ].map((cell, idx) => (
                     <motion.div
                       key={cell.label}
-                      initial={{ opacity: 0, scale: 0.94 }}
+                      initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.22, delay: idx * 0.035 }}
-                      className="rounded-lg bg-slate-50 dark:bg-[#090E18] border border-slate-200 dark:border-slate-800/80 px-2 py-1.5 text-center"
+                      transition={{ duration: 0.22, delay: idx * 0.03 }}
+                      className="rounded-xl bg-slate-50/85 dark:bg-[#090E18] border border-slate-200/80 dark:border-slate-800/75 px-2 py-1.5 flex flex-col items-center justify-center text-center"
                     >
                       <div className={`font-mono-tabular text-sm font-bold ${cell.color}`}>
                         {cell.value}
                       </div>
-                      <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">{cell.label}</div>
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5 leading-tight">
+                        {cell.label}
+                      </div>
                     </motion.div>
                   ))}
                 </div>

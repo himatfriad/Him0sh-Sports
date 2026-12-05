@@ -14,13 +14,14 @@ import {
 } from 'firebase/firestore';
 import { ALL_KNOWN_LEAGUES, DEFAULT_LEAGUES } from '../data/leagues.ts';
 import { OperationType, db, handleFirestoreError } from '../firebase.ts';
-import type { LeagueConfig, ScreenMode, ThemeMode } from '../types/football.ts';
+import type { FontFamilyMode, LeagueConfig, ScreenMode, ThemeMode } from '../types/football.ts';
 
 export interface BroadcastSettings {
   rotationSeconds: number;
   screenMode: ScreenMode;
   lang: 'ckb' | 'en';
   themeMode: ThemeMode;
+  fontFamily: FontFamilyMode;
 }
 
 const VALID_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
@@ -43,8 +44,9 @@ export function sanitizeBroadcastSettings(input: Partial<BroadcastSettings>): Br
 
   const lang: 'ckb' | 'en' = input.lang === 'en' ? 'en' : 'ckb';
   const themeMode: ThemeMode = input.themeMode === 'light' ? 'light' : 'dark';
+  const fontFamily: FontFamilyMode = input.fontFamily === 'times' ? 'times' : 'kurdistan24';
 
-  return { rotationSeconds, screenMode, lang, themeMode };
+  return { rotationSeconds, screenMode, lang, themeMode, fontFamily };
 }
 
 function buildTrackedLeagueFields(
