@@ -160,13 +160,9 @@ export function StandingsPanel({
                 : 'Standings unavailable for this league'}
             </p>
             <p className="text-xs text-slate-500 mt-1.5 max-w-xs">
-              {!apiConfigured
-                ? lang === 'ckb'
-                  ? 'بۆ خولەکانی وەک ئۆکرانی و سعودی پێویستە API_FOOTBALL_KEY لە Secrets دابنێیت.'
-                  : 'Configure API_FOOTBALL_KEY in Secrets for full standings.'
-                : lang === 'ckb'
-                  ? 'لە خولی داهاتوودا داتاکان نوێ دەبنەوە.'
-                  : 'Waiting for next scheduled data sync.'}
+              {lang === 'ckb'
+                ? 'لە خولی داهاتوودا داتاکان نوێ دەبنەوە.'
+                : 'Waiting for next scheduled data sync.'}
             </p>
           </motion.div>
         ) : (

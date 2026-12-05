@@ -6,7 +6,6 @@ import {
   Play,
   SlidersHorizontal,
   SkipForward,
-  AlertCircle,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ALL_KNOWN_LEAGUES, DEFAULT_LEAGUES } from './data/leagues.ts';
@@ -645,26 +644,6 @@ export default function App() {
               </div>
             )}
           </header>
-
-          {/* Optional API-Football Key Setup Notice */}
-          {!apiConfigured && (
-            <div
-              dir={settings.lang === 'ckb' ? 'rtl' : 'ltr'}
-              className="shrink-0 px-4 py-1 bg-amber-500/10 border-b border-amber-500/25 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-200"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="truncate">
-                  {settings.lang === 'ckb'
-                    ? 'داتای گشتی ڕاستەقینە کارایە. بۆ پێکانەکان، گواستنەوەی یاریزانان، خولی ئۆکرانی و سعودی کلیلی API_FOOTBALL_KEY لە Settings → Secrets زیاد بکە.'
-                    : 'Public live feed active. Add API_FOOTBALL_KEY in Settings → Secrets for injuries, transfers, Ukraine & Saudi leagues.'}
-                </span>
-              </div>
-              <span className="font-mono-tabular text-amber-700 dark:text-amber-300 shrink-0 ms-3">
-                API_FOOTBALL_KEY
-              </span>
-            </div>
-          )}
 
           {/* MAIN GRID: 3-Column 16:9 Broadcast on Desktop/TV, Full-Width Stacked Flow on Mobile */}
           <main
