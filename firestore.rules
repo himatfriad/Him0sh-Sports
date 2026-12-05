@@ -1,0 +1,268 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLeagueDocId(leagueId) {
+      return isValidId(leagueId) && leagueId.size() <= 6 && leagueId.matches('^[1-9][0-9]{0,5}$');
+    }
+
+    // --- Validation Blueprint: UserSettings ---
+    function isValidUserSettings(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'rotationSeconds',
+          'screenMode',
+          'lang',
+          'themeMode',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'rotationSeconds',
+          'screenMode',
+          'lang',
+          'themeMode',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.rotationSeconds is int
+        && data.rotationSeconds >= 15
+        && data.rotationSeconds <= 300
+        && data.screenMode is string
+        && data.screenMode.size() >= 2
+        && data.screenMode.size() <= 16
+        && data.screenMode in ['16x9', 'desktop', 'mobile']
+        && data.lang is string
+        && data.lang.size() >= 2
+        && data.lang.size() <= 8
+        && data.lang in ['ckb', 'en']
+        && data.themeMode is string
+        && data.themeMode.size() >= 4
+        && data.themeMode.size() <= 16
+        && data.themeMode in ['dark', 'light']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Validation Blueprint: TrackedLeague ---
+    function isValidTrackedLeague(data, pathLeagueId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'leagueId',
+          'nameKu',
+          'nameEn',
+          'countryKu',
+          'countryEn',
+          'espnSlug',
+          'bbcSlug',
+          'logo',
+          'accentColor',
+          'primaryColor',
+          'secondaryColor',
+          'surfaceTint',
+          'borderAccent',
+          'enabled',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'leagueId',
+          'nameKu',
+          'nameEn',
+          'countryKu',
+          'countryEn',
+          'espnSlug',
+          'bbcSlug',
+          'logo',
+          'accentColor',
+          'primaryColor',
+          'secondaryColor',
+          'surfaceTint',
+          'borderAccent',
+          'enabled',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.leagueId is int
+        && data.leagueId >= 1
+        && data.leagueId <= 999999
+        && string(data.leagueId) == pathLeagueId
+        && data.nameKu is string
+        && data.nameKu.size() >= 1
+        && data.nameKu.size() <= 120
+        && data.nameEn is string
+        && data.nameEn.size() >= 1
+        && data.nameEn.size() <= 120
+        && data.countryKu is string
+        && data.countryKu.size() <= 80
+        && data.countryEn is string
+        && data.countryEn.size() <= 80
+        && data.espnSlug is string
+        && data.espnSlug.size() <= 80
+        && data.bbcSlug is string
+        && data.bbcSlug.size() <= 120
+        && data.logo is string
+        && data.logo.size() <= 300
+        && data.accentColor is string
+        && data.accentColor.size() >= 1
+        && data.accentColor.size() <= 32
+        && data.primaryColor is string
+        && data.primaryColor.size() >= 1
+        && data.primaryColor.size() <= 32
+        && data.secondaryColor is string
+        && data.secondaryColor.size() >= 1
+        && data.secondaryColor.size() <= 32
+        && data.surfaceTint is string
+        && data.surfaceTint.size() >= 1
+        && data.surfaceTint.size() <= 64
+        && data.borderAccent is string
+        && data.borderAccent.size() >= 1
+        && data.borderAccent.size() <= 64
+        && data.enabled is bool
+        && data.sortOrder is int
+        && data.sortOrder >= 0
+        && data.sortOrder <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId);
+
+      // Explicitly prevent listing users to block scraping or enumeration
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserSettings(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'rotationSeconds',
+          'screenMode',
+          'lang',
+          'themeMode',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId);
+
+      // --- Subcollection: /users/{userId}/trackedLeagues/{leagueId} ---
+      match /trackedLeagues/{leagueId} {
+        allow get: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidLeagueDocId(leagueId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidLeagueDocId(leagueId)
+          && isOwner(userId)
+          && isValidTrackedLeague(incoming(), leagueId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            exists(/databases/$(database)/documents/users/$(userId))
+            || existsAfter(/databases/$(database)/documents/users/$(userId))
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidLeagueDocId(leagueId)
+          && isOwner(userId)
+          && isValidTrackedLeague(incoming(), leagueId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().ownerId == existing().ownerId
+          && incoming().leagueId == existing().leagueId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'nameKu',
+              'nameEn',
+              'countryKu',
+              'countryEn',
+              'espnSlug',
+              'bbcSlug',
+              'logo',
+              'accentColor',
+              'primaryColor',
+              'secondaryColor',
+              'surfaceTint',
+              'borderAccent',
+              'enabled',
+              'sortOrder',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidLeagueDocId(leagueId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

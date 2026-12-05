@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user 24/7 broadcast display and rotation preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the settings owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rotationSeconds": {
+          "type": "integer",
+          "description": "Seconds per league before rotating (15 to 300)."
+        },
+        "screenMode": {
+          "type": "string",
+          "description": "Broadcast viewport layout mode.",
+          "enum": ["16x9", "desktop", "mobile"],
+          "maxLength": 16
+        },
+        "lang": {
+          "type": "string",
+          "description": "Dashboard interface language.",
+          "enum": ["ckb", "en"],
+          "maxLength": 8
+        },
+        "themeMode": {
+          "type": "string",
+          "description": "Color mode for the dashboard.",
+          "enum": ["dark", "light"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user settings were first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last user settings update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "rotationSeconds",
+        "screenMode",
+        "lang",
+        "themeMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackedLeague": {
+      "title": "TrackedLeague",
+      "description": "A football league tracked in the user's broadcast rotation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this league preference.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "leagueId": {
+          "type": "integer",
+          "description": "Numeric competition identifier."
+        },
+        "nameKu": {
+          "type": "string",
+          "description": "Kurdish Sorani league display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nameEn": {
+          "type": "string",
+          "description": "English league display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "countryKu": {
+          "type": "string",
+          "description": "Kurdish Sorani country or region label.",
+          "maxLength": 80
+        },
+        "countryEn": {
+          "type": "string",
+          "description": "English country or region label.",
+          "maxLength": 80
+        },
+        "espnSlug": {
+          "type": "string",
+          "description": "Optional ESPN scoreboard slug.",
+          "maxLength": 80
+        },
+        "bbcSlug": {
+          "type": "string",
+          "description": "Optional BBC sport slug.",
+          "maxLength": 120
+        },
+        "logo": {
+          "type": "string",
+          "description": "League crest URL.",
+          "maxLength": 300
+        },
+        "accentColor": {
+          "type": "string",
+          "description": "Primary hex accent color.",
+          "maxLength": 32
+        },
+        "primaryColor": {
+          "type": "string",
+          "description": "Theme primary color.",
+          "maxLength": 32
+        },
+        "secondaryColor": {
+          "type": "string",
+          "description": "Theme secondary color.",
+          "maxLength": 32
+        },
+        "surfaceTint": {
+          "type": "string",
+          "description": "Theme surface rgba tint.",
+          "maxLength": 64
+        },
+        "borderAccent": {
+          "type": "string",
+          "description": "Theme border rgba accent.",
+          "maxLength": 64
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the league is active in the broadcast rotation."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Ordering position in the user's rotation queue."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when tracked league was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "leagueId",
+        "nameKu",
+        "nameEn",
+        "countryKu",
+        "countryEn",
+        "espnSlug",
+        "bbcSlug",
+        "logo",
+        "accentColor",
+        "primaryColor",
+        "secondaryColor",
+        "surfaceTint",
+        "borderAccent",
+        "enabled",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
+      "description": "Private user broadcast display settings document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/trackedLeagues/{leagueId}": {
+      "schema": {
+        "$ref": "#/entities/TrackedLeague"
+      },
+      "description": "Subcollection storing each user's tracked football leagues and rotation order."
+    }
+  }
+}

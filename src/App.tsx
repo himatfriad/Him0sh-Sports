@@ -1,14 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  LogIn,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   SlidersHorizontal,
   SkipForward,
+  User as UserIcon,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ALL_KNOWN_LEAGUES, DEFAULT_LEAGUES } from './data/leagues.ts';
+import { useFirebase } from './context/FirebaseContext.tsx';
+import {
+  addTrackedLeagueToCloud,
+  ensureUserCloudProfile,
+  resetTrackedLeaguesInCloud,
+  sanitizeBroadcastSettings,
+  saveUserSettingsToCloud,
+  subscribeTrackedLeagues,
+  subscribeUserSettings,
+  toggleTrackedLeagueInCloud,
+  type BroadcastSettings,
+} from './services/firestoreSync.ts';
 import type {
   LeagueBundle,
   LeagueConfig,
@@ -28,13 +42,6 @@ import { getContrastTextColor } from './utils/contrast.ts';
 
 const STORAGE_LEAGUES_KEY = 'kurdish_football_broadcast_leagues_v2';
 const STORAGE_SETTINGS_KEY = 'kurdish_football_broadcast_settings_v2';
-
-interface BroadcastSettings {
-  rotationSeconds: number;
-  screenMode: ScreenMode;
-  lang: 'ckb' | 'en';
-  themeMode: ThemeMode;
-}
 
 const DEFAULT_SETTINGS: BroadcastSettings = {
   rotationSeconds: 60,
@@ -121,9 +128,18 @@ export default function App() {
   const [loadingLeagueId, setLoadingLeagueId] = useState<number | null>(null);
   const [globalLive, setGlobalLive] = useState<LiveGlobalResponse | null>(null);
 
+  const { user, authReady, authBusy, signInWithGoogle, reportFatalError } = useFirebase();
+  const [cloudReadyUid, setCloudReadyUid] = useState<string | null>(null);
+
   const prefetchedRef = useRef<Set<number>>(new Set());
   const activeLangRef = useRef(settings.lang);
   activeLangRef.current = settings.lang;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const leaguesRef = useRef(leagues);
+  leaguesRef.current = leagues;
+  const lastSyncedSettingsRef = useRef<string>('');
+  const cloudSyncedLeagueIdsRef = useRef<Set<number>>(new Set());
 
   const enabledLeagues = useMemo(() => {
     const active = leagues.filter((l) => l.enabled);
@@ -159,6 +175,80 @@ export default function App() {
       // ignore
     }
   }, [settings]);
+
+  // Firestore Cloud Sync: hydrate & subscribe when user signs in with verified Google account
+  const activeUid = authReady && user?.emailVerified ? user.uid : null;
+  useEffect(() => {
+    if (!activeUid) {
+      setCloudReadyUid(null);
+      lastSyncedSettingsRef.current = '';
+      cloudSyncedLeagueIdsRef.current = new Set();
+      return;
+    }
+
+    let cancelled = false;
+    let unsubSettings: (() => void) | null = null;
+    let unsubLeagues: (() => void) | null = null;
+
+    void (async () => {
+      try {
+        await ensureUserCloudProfile(activeUid, settingsRef.current, leaguesRef.current);
+        if (cancelled) return;
+
+        lastSyncedSettingsRef.current = JSON.stringify(
+          sanitizeBroadcastSettings(settingsRef.current)
+        );
+
+        unsubSettings = subscribeUserSettings(
+          activeUid,
+          (cloudSettings) => {
+            lastSyncedSettingsRef.current = JSON.stringify(cloudSettings);
+            setSettings(cloudSettings);
+          },
+          reportFatalError
+        );
+
+        unsubLeagues = subscribeTrackedLeagues(
+          activeUid,
+          (cloudLeagues, syncedIds) => {
+            cloudSyncedLeagueIdsRef.current = syncedIds;
+            setLeagues(cloudLeagues);
+          },
+          reportFatalError
+        );
+
+        setCloudReadyUid(activeUid);
+      } catch (err) {
+        if (!cancelled) {
+          reportFatalError(err);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      unsubSettings?.();
+      unsubLeagues?.();
+    };
+  }, [activeUid, reportFatalError]);
+
+  // Debounced cloud save when display settings change locally while signed in
+  useEffect(() => {
+    if (!activeUid || cloudReadyUid !== activeUid) return;
+    const sanitized = sanitizeBroadcastSettings(settings);
+    const serialized = JSON.stringify(sanitized);
+    if (serialized === lastSyncedSettingsRef.current) return;
+
+    const timer = setTimeout(() => {
+      saveUserSettingsToCloud(activeUid, sanitized)
+        .then(() => {
+          lastSyncedSettingsRef.current = serialized;
+        })
+        .catch(reportFatalError);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [activeUid, cloudReadyUid, settings, reportFatalError]);
 
   useEffect(() => {
     const timer = setInterval(() => setNowClock(new Date()), 1000);
@@ -267,26 +357,57 @@ export default function App() {
   };
 
   const handleToggleLeague = (id: number) => {
-    setLeagues((prev) => {
-      const enabledCount = prev.filter((l) => l.enabled).length;
-      return prev.map((l) => {
-        if (l.id !== id) return l;
-        if (l.enabled && enabledCount <= 1) return l;
-        return { ...l, enabled: !l.enabled };
-      });
-    });
+    const current = leaguesRef.current;
+    const enabledCount = current.filter((l) => l.enabled).length;
+    const targetIdx = current.findIndex((l) => l.id === id);
+    if (targetIdx === -1) return;
+    const target = current[targetIdx];
+    if (target.enabled && enabledCount <= 1) return;
+
+    const nextEnabled = !target.enabled;
+    setLeagues((prev) =>
+      prev.map((l) => (l.id === id ? { ...l, enabled: nextEnabled } : l))
+    );
+
+    if (activeUid && cloudReadyUid === activeUid) {
+      toggleTrackedLeagueInCloud(activeUid, target, nextEnabled, targetIdx)
+        .then(() => {
+          cloudSyncedLeagueIdsRef.current.add(id);
+        })
+        .catch(reportFatalError);
+    }
   };
 
   const handleAddLeague = (newLeague: LeagueConfig) => {
+    const current = leaguesRef.current;
+    if (current.some((l) => l.id === newLeague.id)) return;
+    const nextOrder = current.length;
+
     setLeagues((prev) => {
       if (prev.some((l) => l.id === newLeague.id)) return prev;
       return [...prev, newLeague];
     });
+
+    if (activeUid && cloudReadyUid === activeUid) {
+      addTrackedLeagueToCloud(activeUid, newLeague, nextOrder)
+        .then(() => {
+          cloudSyncedLeagueIdsRef.current.add(newLeague.id);
+        })
+        .catch(reportFatalError);
+    }
   };
 
   const handleResetDefaults = () => {
     setLeagues(DEFAULT_LEAGUES);
     setActiveIndex(0);
+
+    if (activeUid && cloudReadyUid === activeUid) {
+      resetTrackedLeaguesInCloud(activeUid, cloudSyncedLeagueIdsRef.current)
+        .then(() => {
+          cloudSyncedLeagueIdsRef.current = new Set(DEFAULT_LEAGUES.map((l) => l.id));
+        })
+        .catch(reportFatalError);
+    }
   };
 
   const activeBundle = bundleCache[activeLeague.id];
@@ -463,6 +584,34 @@ export default function App() {
                     <motion.button
                       whileTap={{ scale: 0.92 }}
                       type="button"
+                      disabled={authBusy}
+                      onClick={() => (user ? setManagerOpen(true) : void signInWithGoogle())}
+                      title={
+                        user
+                          ? user.displayName || 'Google Account'
+                          : settings.lang === 'ckb'
+                            ? 'چوونەژوورەوە بە گووگڵ'
+                            : 'Sign in with Google'
+                      }
+                      className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
+                    >
+                      {user?.photoURL ? (
+                        <img
+                          src={user.photoURL}
+                          alt={user.displayName || 'Account'}
+                          className="w-5 h-5 rounded-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : user ? (
+                        <UserIcon className="w-4 h-4 text-emerald-500" />
+                      ) : (
+                        <LogIn className="w-4 h-4" />
+                      )}
+                    </motion.button>
+
+                    <motion.button
+                      whileTap={{ scale: 0.92 }}
+                      type="button"
                       onClick={handleToggleFullscreen}
                       title={settings.lang === 'ckb' ? 'شاشەی تەواو' : 'Toggle Fullscreen'}
                       className="p-2 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
@@ -509,6 +658,34 @@ export default function App() {
                         <Minimize2 className="w-4 h-4" />
                       ) : (
                         <Maximize2 className="w-4 h-4" />
+                      )}
+                    </motion.button>
+
+                    <motion.button
+                      whileTap={{ scale: 0.92 }}
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => (user ? setManagerOpen(true) : void signInWithGoogle())}
+                      title={
+                        user
+                          ? user.displayName || 'Google Account'
+                          : settings.lang === 'ckb'
+                            ? 'چوونەژوورەوە بە گووگڵ'
+                            : 'Sign in with Google'
+                      }
+                      className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#121B2B] border border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-700 transition-colors"
+                    >
+                      {user?.photoURL ? (
+                        <img
+                          src={user.photoURL}
+                          alt={user.displayName || 'Account'}
+                          className="w-5 h-5 rounded-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : user ? (
+                        <UserIcon className="w-4 h-4 text-emerald-500" />
+                      ) : (
+                        <LogIn className="w-4 h-4" />
                       )}
                     </motion.button>
 
