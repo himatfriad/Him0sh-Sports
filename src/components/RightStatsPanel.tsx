@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Award, Crown, User } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { BestTeamStats, LeagueTheme, PlayerStatItem } from '../types/football.ts';
+import { getContrastTextColor } from '../utils/contrast.ts';
 import { TeamLogo } from './TeamLogo.tsx';
 
 interface RightStatsPanelProps {
@@ -80,7 +81,7 @@ export function RightStatsPanel({
     if (rank === 1) {
       return {
         backgroundColor: theme.primary,
-        color: '#0F172A',
+        color: getContrastTextColor(theme.primary),
         borderColor: theme.primary,
       };
     }

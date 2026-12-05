@@ -82,11 +82,15 @@ export function LeagueManagerModal({
     setSearchResults(localMatches);
     setSearchError('');
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`/api/leagues/search?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`/api/leagues/search?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
         const data = await res.json();
+        if (controller.signal.aborted) return;
         if (res.ok && Array.isArray(data.results)) {
           const seen = new Set(localMatches.map((m) => m.id));
           const combined = [...localMatches];
@@ -99,13 +103,18 @@ export function LeagueManagerModal({
           setSearchResults(combined);
         }
       } catch {
-        // Keep instant local matches
+        // Keep instant local matches or ignore aborted request
       } finally {
-        setSearching(false);
+        if (!controller.signal.aborted) {
+          setSearching(false);
+        }
       }
     }, 220);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery]);
 
   const handleSearchSubmit = async (e: React.FormEvent) => {

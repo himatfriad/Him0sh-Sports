@@ -145,53 +145,70 @@ async function translateBatchToSorani(
     }
   }
 
-  const batchList = Array.from(uniqueMap.entries())
-    .slice(0, 60)
-    .map(([text, kind], idx) => ({
-      id: idx,
-      kind,
-      text,
-    }));
-
+  const allItems = Array.from(uniqueMap.entries()).map(([text, kind]) => ({ kind, text }));
   const models: Array<'gemini-4-hydrogen' | 'gemini-3.1-flash-lite'> = [
     'gemini-4-hydrogen',
     'gemini-3.1-flash-lite',
   ];
 
-  let hitQuotaAll = false;
-  for (const model of models) {
-    try {
-      const response = await requestTranslationWithModel(ai, model, batchList);
-      const raw = (response.text ?? '[]').trim();
-      const parsed = JSON.parse(raw) as Array<{ id: number; ku: string }>;
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        for (const row of parsed) {
-          const orig = batchList[row.id];
-          if (orig && typeof row.ku === 'string' && row.ku.trim().length > 0) {
-            setBoundedCache(orig.text, toWesternDigits(row.ku.trim()));
+  const CHUNK_SIZE = 45;
+  let allSucceeded = true;
+
+  for (let start = 0; start < allItems.length; start += CHUNK_SIZE) {
+    if (Date.now() < geminiCooldownUntil) {
+      allSucceeded = false;
+      break;
+    }
+
+    const batchList = allItems.slice(start, start + CHUNK_SIZE).map((item, idx) => ({
+      id: idx,
+      kind: item.kind,
+      text: item.text,
+    }));
+
+    let chunkTranslated = false;
+    let hitQuotaAll = false;
+
+    for (const model of models) {
+      try {
+        const response = await requestTranslationWithModel(ai, model, batchList);
+        const raw = (response.text ?? '[]').trim();
+        const parsed = JSON.parse(raw) as Array<{ id: number; ku: string }>;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          for (const row of parsed) {
+            const orig = batchList[row.id];
+            if (orig && typeof row.ku === 'string' && row.ku.trim().length > 0) {
+              setBoundedCache(orig.text, toWesternDigits(row.ku.trim()));
+            }
           }
+          lastTranslationError = undefined;
+          chunkTranslated = true;
+          break;
         }
-        lastTranslationError = undefined;
-        return true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Translation error';
+        lastTranslationError = msg;
+        if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+          hitQuotaAll = true;
+          continue;
+        }
+        hitQuotaAll = false;
+        // On 503 UNAVAILABLE or transient error, try next model after short delay
+        await new Promise((r) => setTimeout(r, 400));
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Translation error';
-      lastTranslationError = msg;
-      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
-        hitQuotaAll = true;
-        continue;
-      }
-      hitQuotaAll = false;
-      // On 503 UNAVAILABLE or transient error, try next model after short delay
-      await new Promise((r) => setTimeout(r, 400));
+    }
+
+    if (hitQuotaAll && !chunkTranslated) {
+      geminiCooldownUntil = Date.now() + 60 * 1000;
+    }
+
+    if (!chunkTranslated) {
+      allSucceeded = false;
+      break;
     }
   }
 
-  if (hitQuotaAll) {
-    geminiCooldownUntil = Date.now() + 60 * 1000;
-  }
-
-  return false;
+  return allSucceeded;
 }
 
 function getKu(text: string): string {

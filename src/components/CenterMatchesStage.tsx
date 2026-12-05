@@ -45,6 +45,9 @@ const KURDISH_WEEKDAYS = [
 function formatMatchDateTime(dateIso: string, lang: 'ckb' | 'en') {
   try {
     const d = new Date(dateIso);
+    if (Number.isNaN(d.getTime())) {
+      return { dayName: '', timeStr: '--:--', fullDateStr: '' };
+    }
     const timeStr = new Intl.DateTimeFormat('en-US', {
       hour: '2-digit',
       minute: '2-digit',
@@ -86,7 +89,7 @@ export function CenterMatchesStage({
   useEffect(() => {
     setManualUpcomingPage(null);
     setManualRecentPage(null);
-  }, [upcomingMatches, recentMatches, leagueId]);
+  }, [leagueId]);
 
   const elapsed = Math.max(0, rotationSeconds - secondsLeft);
   const batchSize = 3;
@@ -134,7 +137,7 @@ export function CenterMatchesStage({
           <div className="flex items-center gap-2 min-w-0">
             <Calendar className="w-4 h-4 shrink-0" style={{ color: theme.primary }} />
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-              {lang === 'ckb' ? 'یارییەکانی ئەمڕۆ و هەفتەی داهاتوو' : 'Today & Next Week Matches'}
+              {lang === 'ckb' ? 'یارییەکانی داهاتوو' : 'Upcoming Matches'}
             </h2>
           </div>
 

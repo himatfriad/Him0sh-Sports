@@ -37,7 +37,7 @@ export function StandingsPanel({
 
   useEffect(() => {
     setManualPage(null);
-  }, [standings, leagueId]);
+  }, [leagueId]);
 
   const elapsed = Math.max(0, rotationSeconds - secondsLeft);
   const autoPage =

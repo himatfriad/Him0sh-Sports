@@ -24,6 +24,7 @@ import { RightStatsPanel } from './components/RightStatsPanel.tsx';
 import { BottomBroadcastTicker } from './components/BottomBroadcastTicker.tsx';
 import { LeagueManagerModal } from './components/LeagueManagerModal.tsx';
 import { ChannelWatermark } from './components/ChannelWatermark.tsx';
+import { getContrastTextColor } from './utils/contrast.ts';
 
 const STORAGE_LEAGUES_KEY = 'kurdish_football_broadcast_leagues_v2';
 const STORAGE_SETTINGS_KEY = 'kurdish_football_broadcast_settings_v2';
@@ -121,6 +122,8 @@ export default function App() {
   const [globalLive, setGlobalLive] = useState<LiveGlobalResponse | null>(null);
 
   const prefetchedRef = useRef<Set<number>>(new Set());
+  const activeLangRef = useRef(settings.lang);
+  activeLangRef.current = settings.lang;
 
   const enabledLeagues = useMemo(() => {
     const active = leagues.filter((l) => l.enabled);
@@ -170,11 +173,13 @@ export default function App() {
 
   const fetchBundle = useCallback(
     async (leagueId: number, silent = false) => {
+      const reqLang = settings.lang;
       if (!silent) setLoadingLeagueId(leagueId);
       try {
-        const res = await fetch(`/api/league/${leagueId}/bundle?lang=${settings.lang}`);
+        const res = await fetch(`/api/league/${leagueId}/bundle?lang=${reqLang}`);
         if (!res.ok) return;
         const data = (await res.json()) as LeagueBundle;
+        if (activeLangRef.current !== reqLang) return;
         setBundleCache((prev) => ({ ...prev, [leagueId]: data }));
       } catch {
         // Retain cached broadcast data on transient errors
@@ -217,7 +222,7 @@ export default function App() {
   useEffect(() => {
     setSecondsLeft(settings.rotationSeconds);
     prefetchedRef.current.clear();
-  }, [activeLeague.id, settings.rotationSeconds]);
+  }, [activeLeague.id, settings.rotationSeconds, settings.lang]);
 
   useEffect(() => {
     if (paused || enabledLeagues.length <= 1) return;
@@ -445,8 +450,11 @@ export default function App() {
                       whileTap={{ scale: 0.95 }}
                       type="button"
                       onClick={() => setManagerOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                      style={{ backgroundColor: activeTheme.primary }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                      style={{
+                        backgroundColor: activeTheme.primary,
+                        color: getContrastTextColor(activeTheme.primary),
+                      }}
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       <span>{settings.lang === 'ckb' ? 'خولەکان' : 'Leagues'}</span>
@@ -540,8 +548,11 @@ export default function App() {
                       whileTap={{ scale: 0.95 }}
                       type="button"
                       onClick={() => setManagerOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                      style={{ backgroundColor: activeTheme.primary }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                      style={{
+                        backgroundColor: activeTheme.primary,
+                        color: getContrastTextColor(activeTheme.primary),
+                      }}
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       <span>{settings.lang === 'ckb' ? 'خولەکان' : 'Leagues'}</span>

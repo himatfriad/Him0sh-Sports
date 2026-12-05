@@ -51,6 +51,18 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+const MAX_SERVER_MAP_ENTRIES = 800;
+
+function setBoundedMap<K, V>(map: Map<K, V>, key: K, value: V, maxEntries = MAX_SERVER_MAP_ENTRIES) {
+  if (map.size >= maxEntries && !map.has(key)) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) {
+      map.delete(oldestKey);
+    }
+  }
+  map.set(key, value);
+}
+
 const bundleCache = new Map<number, CacheEntry<LeagueBundle>>();
 const soraniBundleCache = new Map<number, { sourceFetchedAt: number; data: LeagueBundle }>();
 const inFlightBundles = new Map<number, Promise<LeagueBundle>>();
@@ -145,6 +157,51 @@ const IRQ_TEAM_LOGOS: Record<string, string> = {
   'Naft Maysan': '/api/team-logo/naft-maysan',
   'Karbala': '/api/team-logo/karbala',
 };
+
+const IRQ_CANONICAL_TEAM_NAME: Record<string, string> = {
+  'Quwa Al Jawiya': 'Al-Quwa Al-Jawiya',
+  'Al Quwa Al Jawiya': 'Al-Quwa Al-Jawiya',
+  'Al Mosoul': 'Al-Mosul',
+  "Mina'a Basra": 'Al-Minaa',
+  'Al Shorta Baghdad': 'Al-Shorta',
+  'Al Shorta': 'Al-Shorta',
+  'Erbil FC': 'Erbil',
+  'Al Zawraa Baghdad': 'Al-Zawraa',
+  'Al Zawraa': 'Al-Zawraa',
+  'Al Talaba Baghdad': 'Al-Talaba',
+  'Al Talaba': 'Al-Talaba',
+  'Al Garaf': 'Al-Gharraf',
+  'Al Karma': 'Al-Karma',
+  'Al Julan': 'Al-Jolan',
+  'Karkh SC': 'Al-Karkh',
+  'Al Karkh': 'Al-Karkh',
+  'Al Kahrabaa': 'Al-Kahrabaa',
+  'Gas Alshimal': 'Ghaz Al-Shamal',
+  'Ghaz Al Shamal': 'Ghaz Al-Shamal',
+  'Karbalaa': 'Karbala',
+  'Al Naft': 'Al-Naft',
+  'Zakho': 'Zakho',
+  'Duhok': 'Duhok',
+  'Diyala': 'Diyala',
+  'Naft Maysan': 'Naft Maysan',
+  'Newroz': 'Newroz',
+};
+
+function normalizeIraqTeamName(raw: string): string {
+  const clean = (raw || '').trim();
+  if (!clean) return 'Unknown';
+  if (IRQ_CANONICAL_TEAM_NAME[clean]) return IRQ_CANONICAL_TEAM_NAME[clean];
+  const lower = clean.toLowerCase();
+  for (const [alias, canonical] of Object.entries(IRQ_CANONICAL_TEAM_NAME)) {
+    if (alias.toLowerCase() === lower) return canonical;
+  }
+  return clean;
+}
+
+function resolveIraqTeamLogo(name: string): string {
+  const canonical = normalizeIraqTeamName(name);
+  return IRQ_TEAM_LOGOS[canonical] || IRQ_TEAM_LOGOS[name] || '';
+}
 
 const AFC_TEAM_LOGOS: Record<string, string> = {
   'Jeonbuk Hyundai Motors': 'https://r2.thesportsdb.com/images/media/team/badge/8jif3b1747853225.png',
@@ -751,7 +808,7 @@ async function fetchPlayerPhotoFromWiki(playerName: string): Promise<string> {
         await new Promise((r) => setTimeout(r, 120));
         thumb = await queryWikiThumbnail(cleanName);
       }
-      wikiPlayerPhotoCache.set(cacheKey, {
+      setBoundedMap(wikiPlayerPhotoCache, cacheKey, {
         url: thumb,
         expiresAt: Date.now() + (thumb ? 24 * 60 * 60 * 1000 : 30 * 60 * 1000),
       });
@@ -841,7 +898,7 @@ async function enrichEspnPlayers(
           : Promise.resolve(cached?.photo || ''),
       ]);
 
-      espnAthleteExtrasCache.set(cacheKey, {
+      setBoundedMap(espnAthleteExtrasCache, cacheKey, {
         yellowCards: cards.yellowCards,
         redCards: cards.redCards,
         photo: wikiPhoto,
@@ -979,6 +1036,10 @@ function mapEspnEvents(
     const away = comp?.competitors?.find((c) => c.homeAway === 'away');
     if (!home || !away) return;
     const state = ev.status?.type?.state || 'pre';
+    const descLower = (ev.status?.type?.description || ev.status?.type?.shortDetail || '').toLowerCase();
+    if (state === 'pre' && (descLower.includes('postponed') || descLower.includes('canceled') || descLower.includes('cancelled'))) {
+      return;
+    }
     const isLive = state === 'in';
     const isFinished = state === 'post' || Boolean(ev.status?.type?.completed);
     const clockNum = Number.parseInt(ev.status?.displayClock || '', 10);
@@ -987,7 +1048,7 @@ function mapEspnEvents(
     const awayName = away.team?.shortDisplayName || away.team?.displayName || 'Away';
 
     mapped.push({
-      id: Number(ev.id) || Math.floor(Math.random() * 1000000),
+      id: Number(ev.id) || stableHashId(ev.id || `${homeName}-${awayName}-${ev.date}`),
       leagueId,
       leagueName,
       leagueLogo,
@@ -1387,6 +1448,112 @@ function parseWikiTableGrid(tableHtml: string): string[][] {
   return grid;
 }
 
+interface Scores365GameRaw {
+  id: number;
+  startTime: string;
+  statusGroup: number; // 2=Scheduled, 3=Live, 4=Ended
+  statusText?: string;
+  shortStatusText?: string;
+  gameTime?: number;
+  roundNum?: number;
+  venue?: { name?: string };
+  homeCompetitor?: { id?: number; name?: string; score?: number };
+  awayCompetitor?: { id?: number; name?: string; score?: number };
+}
+
+interface Scores365GamesResp {
+  games?: Scores365GameRaw[];
+}
+
+interface Scores365StandingsResp {
+  standings?: Array<{
+    rows?: Array<{
+      position?: number;
+      gamesPlayed?: number;
+      gamesWon?: number;
+      gamesEven?: number;
+      gamesLost?: number;
+      for?: number;
+      against?: number;
+      ratio?: number;
+      points?: number;
+      competitor?: { id?: number; name?: string };
+    }>;
+  }>;
+}
+
+function map365ScoresGame(
+  g: Scores365GameRaw,
+  leagueId: number,
+  leagueName: string,
+  leagueLogo: string
+): MatchItem | null {
+  if (!g?.id || !g.startTime || !g.homeCompetitor?.name || !g.awayCompetitor?.name) {
+    return null;
+  }
+  const statusLower = (g.statusText || '').toLowerCase();
+  if (statusLower.includes('postponed') || statusLower.includes('cancel')) {
+    return null;
+  }
+
+  const isLive = g.statusGroup === 3;
+  const isFinished = g.statusGroup === 4;
+  const homeName = normalizeIraqTeamName(g.homeCompetitor.name);
+  const awayName = normalizeIraqTeamName(g.awayCompetitor.name);
+  const rawHomeScore = typeof g.homeCompetitor.score === 'number' ? g.homeCompetitor.score : -1;
+  const rawAwayScore = typeof g.awayCompetitor.score === 'number' ? g.awayCompetitor.score : -1;
+  const hasScore = (isLive || isFinished) && rawHomeScore >= 0 && rawAwayScore >= 0;
+
+  return {
+    id: g.id,
+    leagueId,
+    leagueName,
+    leagueLogo,
+    date: g.startTime,
+    timestamp: new Date(g.startTime).getTime(),
+    statusShort: isLive ? 'LIVE' : isFinished ? 'FT' : 'NS',
+    statusLong: g.statusText || g.shortStatusText || (isLive ? 'Live' : isFinished ? 'Full Time' : 'Scheduled'),
+    elapsed: isLive && typeof g.gameTime === 'number' && g.gameTime >= 0 ? g.gameTime : null,
+    isLive,
+    isFinished,
+    venue: resolveMatchVenue(homeName, g.venue?.name || ''),
+    round: typeof g.roundNum === 'number' && g.roundNum > 0 ? `Round ${g.roundNum}` : '',
+    homeTeam: {
+      id: stableHashId(homeName),
+      name: homeName,
+      logo: resolveIraqTeamLogo(homeName),
+      winner: isFinished && hasScore ? (rawHomeScore > rawAwayScore ? true : rawHomeScore < rawAwayScore ? false : null) : null,
+    },
+    awayTeam: {
+      id: stableHashId(awayName),
+      name: awayName,
+      logo: resolveIraqTeamLogo(awayName),
+      winner: isFinished && hasScore ? (rawAwayScore > rawHomeScore ? true : rawAwayScore < rawHomeScore ? false : null) : null,
+    },
+    goals: {
+      home: hasScore ? rawHomeScore : null,
+      away: hasScore ? rawAwayScore : null,
+    },
+  };
+}
+
+async function fetchIraq365LiveMatches(
+  leagueId: number,
+  leagueName: string,
+  leagueLogo: string
+): Promise<MatchItem[]> {
+  const res = await fetchJsonWithTimeout<Scores365GamesResp>(
+    'https://webws.365scores.com/web/games/current/?competitions=6822',
+    {},
+    6500
+  );
+  if (!res.ok || !Array.isArray(res.data?.games)) return [];
+  return res.data.games
+    .filter((g) => g.statusGroup === 3)
+    .map((g) => map365ScoresGame(g, leagueId, leagueName, leagueLogo))
+    .filter((m): m is MatchItem => Boolean(m));
+}
+
 async function fetchIraqStarsLeagueBundle(
   leagueId: number,
   apiNote?: string
@@ -1394,12 +1561,43 @@ async function fetchIraqStarsLeagueBundle(
   const known = ALL_KNOWN_LEAGUES.find((l) => l.id === leagueId);
   const cfg = getApiFootballConfig();
   const ua = 'KurdishFootballBroadcastBot/1.0 (https://kurdfootball.app)';
+  const leagueName = known?.nameEn || 'Iraq Stars League';
+  const leagueLogo = known?.logo || '';
 
-  const [wikiRes, iraqNewsXml, globalNews, transferHeadlines] = await Promise.all([
+  const [
+    wikiRes,
+    scoresCurrentRes,
+    scoresFixturesRes,
+    scoresResultsRes,
+    scoresStandingsRes,
+    iraqNewsXml,
+    globalNews,
+    transferHeadlines,
+  ] = await Promise.all([
     fetchJsonWithTimeout<{ parse?: { text?: { '*'?: string } } }>(
       'https://en.wikipedia.org/w/api.php?action=parse&page=2026%E2%80%9327_Iraq_Stars_League&prop=text&format=json',
       { 'User-Agent': ua },
       10000
+    ),
+    fetchJsonWithTimeout<Scores365GamesResp>(
+      'https://webws.365scores.com/web/games/current/?competitions=6822',
+      {},
+      7500
+    ),
+    fetchJsonWithTimeout<Scores365GamesResp>(
+      'https://webws.365scores.com/web/games/fixtures/?competitions=6822',
+      {},
+      7500
+    ),
+    fetchJsonWithTimeout<Scores365GamesResp>(
+      'https://webws.365scores.com/web/games/results/?competitions=6822',
+      {},
+      7500
+    ),
+    fetchJsonWithTimeout<Scores365StandingsResp>(
+      'https://webws.365scores.com/web/standings/?competitions=6822',
+      {},
+      7500
     ),
     (async () => {
       try {
@@ -1434,13 +1632,13 @@ async function fetchIraqStarsLeagueBundle(
       const cols = grid[i];
       if (cols.length < 10) continue;
       const rank = Number.parseInt(cols[0], 10);
-      const teamName = cols[1];
+      const teamName = normalizeIraqTeamName(cols[1]);
       if (Number.isNaN(rank) || !teamName) continue;
       standings.push({
         rank,
         teamId: stableHashId(teamName),
         teamName,
-        teamLogo: IRQ_TEAM_LOGOS[teamName] || '',
+        teamLogo: resolveIraqTeamLogo(teamName),
         played: Number.parseInt(cols[2], 10) || 0,
         win: Number.parseInt(cols[3], 10) || 0,
         draw: Number.parseInt(cols[4], 10) || 0,
@@ -1455,93 +1653,133 @@ async function fetchIraqStarsLeagueBundle(
     }
   }
 
-  // Parse dated hat-trick / featured results first, then full Results matrix
-  const datedScoreMap = new Map<string, string>();
-  const featuredHtml = wikitables.find((t) => /Against/i.test(t) && /Date/i.test(t));
-  if (featuredHtml) {
-    const fGrid = parseWikiTableGrid(featuredHtml);
-    for (let i = 1; i < fGrid.length; i += 1) {
-      const [, forTeam, againstTeam, , dateStr] = fGrid[i];
-      if (forTeam && againstTeam && dateStr) {
-        const parsedTs = Date.parse(dateStr);
-        if (!Number.isNaN(parsedTs)) {
-          datedScoreMap.set(`${forTeam}::${againstTeam}`, new Date(parsedTs).toISOString());
-          datedScoreMap.set(`${againstTeam}::${forTeam}`, new Date(parsedTs).toISOString());
-        }
-      }
+  // Fallback to 365Scores live standings if Wikipedia standings table was unavailable
+  if (standings.length === 0 && Array.isArray(scoresStandingsRes.data?.standings?.[0]?.rows)) {
+    for (const [idx, row] of scoresStandingsRes.data.standings[0].rows.entries()) {
+      const teamName = normalizeIraqTeamName(row.competitor?.name || '');
+      if (!teamName) continue;
+      standings.push({
+        rank: row.position || idx + 1,
+        teamId: stableHashId(teamName),
+        teamName,
+        teamLogo: resolveIraqTeamLogo(teamName),
+        played: row.gamesPlayed ?? 0,
+        win: row.gamesWon ?? 0,
+        draw: row.gamesEven ?? 0,
+        loss: row.gamesLost ?? 0,
+        goalsFor: row.for ?? 0,
+        goalsAgainst: row.against ?? 0,
+        goalDiff: row.ratio ?? (row.for ?? 0) - (row.against ?? 0),
+        points: row.points ?? 0,
+        form: '',
+      });
     }
   }
 
-  const recentMatches: MatchItem[] = [];
-  const resultsHtml = wikitables.find((t) => /Home\s*\\\s*Away/i.test(t));
-  if (resultsHtml) {
-    const rGrid = parseWikiTableGrid(resultsHtml);
-    const colTeamNames: string[] = [];
-    for (let r = 1; r < rGrid.length; r += 1) {
-      if (rGrid[r]?.[0]) colTeamNames.push(rGrid[r][0]);
+  // Merge real-time 365Scores games (live, upcoming, and completed with exact dates & venues)
+  const gameMap = new Map<number, MatchItem>();
+  const combinedRawGames = [
+    ...(scoresCurrentRes.data?.games || []),
+    ...(scoresFixturesRes.data?.games || []),
+    ...(scoresResultsRes.data?.games || []),
+  ];
+
+  for (const g of combinedRawGames) {
+    const mapped = map365ScoresGame(g, leagueId, leagueName, leagueLogo);
+    if (!mapped) continue;
+    const prev = gameMap.get(mapped.id);
+    // Prefer live or finished entries, or entries with explicit stadium venue
+    if (!prev || mapped.isLive || (mapped.isFinished && !prev.isFinished) || (!prev.venue && mapped.venue)) {
+      gameMap.set(mapped.id, mapped);
     }
-    const priorityClubs = new Set([
-      'Al-Karma',
-      'Newroz',
-      'Al-Zawraa',
-      'Al-Shorta',
-      'Erbil',
-      'Duhok',
-      'Zakho',
-      'Al-Quwa Al-Jawiya',
-      'Al-Naft',
-    ]);
-    const extracted: Array<MatchItem & { priority: number }> = [];
-    for (let r = 1; r < rGrid.length; r += 1) {
-      const homeName = rGrid[r]?.[0];
-      if (!homeName) continue;
-      for (let c = 1; c < rGrid[r].length; c += 1) {
-        const awayName = colTeamNames[c - 1];
-        if (!awayName || homeName === awayName) continue;
-        const cellVal = rGrid[r][c] || '';
-        const sm = cellVal.match(/^(\d+)\s*[–-]\s*(\d+)$/);
-        if (!sm) continue;
-        const hg = Number.parseInt(sm[1], 10);
-        const ag = Number.parseInt(sm[2], 10);
-        const datedIso =
-          datedScoreMap.get(`${homeName}::${awayName}`) ||
-          new Date(Date.now() - (extracted.length + 1) * 18 * 60 * 60 * 1000).toISOString();
-        const prio =
-          (priorityClubs.has(homeName) ? 1 : 0) + (priorityClubs.has(awayName) ? 1 : 0);
-        extracted.push({
-          priority: prio,
-          id: stableHashId(`irq-${homeName}-${awayName}`),
-          leagueId,
-          leagueName: known?.nameEn || 'Iraq Stars League',
-          leagueLogo: known?.logo || '',
-          date: datedIso,
-          timestamp: new Date(datedIso).getTime(),
-          statusShort: 'FT',
-          statusLong: 'Full Time',
-          elapsed: null,
-          isLive: false,
-          isFinished: true,
-          venue: resolveMatchVenue(homeName, ''),
-          homeTeam: {
-            id: stableHashId(homeName),
-            name: homeName,
-            logo: IRQ_TEAM_LOGOS[homeName] || '',
-            winner: hg > ag ? true : hg < ag ? false : null,
-          },
-          awayTeam: {
-            id: stableHashId(awayName),
-            name: awayName,
-            logo: IRQ_TEAM_LOGOS[awayName] || '',
-            winner: ag > hg ? true : ag < hg ? false : null,
-          },
-          goals: { home: hg, away: ag },
-        });
+  }
+
+  const all365Matches = Array.from(gameMap.values());
+  const liveMatches = all365Matches
+    .filter((m) => m.isLive)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  const upcomingMatches = all365Matches
+    .filter((m) => !m.isLive && !m.isFinished && m.timestamp >= Date.now() - 3 * 60 * 60 * 1000)
+    .sort((a, b) => a.timestamp - b.timestamp)
+    .slice(0, 15);
+
+  let recentMatches = all365Matches
+    .filter((m) => m.isFinished)
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 15);
+
+  // Fallback to Wikipedia results matrix ONLY if 365Scores returned no completed matches
+  if (recentMatches.length === 0) {
+    const datedScoreMap = new Map<string, string>();
+    const featuredHtml = wikitables.find((t) => /Against/i.test(t) && /Date/i.test(t));
+    if (featuredHtml) {
+      const fGrid = parseWikiTableGrid(featuredHtml);
+      for (let i = 1; i < fGrid.length; i += 1) {
+        const [, forTeam, againstTeam, , dateStr] = fGrid[i];
+        if (forTeam && againstTeam && dateStr) {
+          const parsedTs = Date.parse(dateStr);
+          if (!Number.isNaN(parsedTs)) {
+            datedScoreMap.set(`${forTeam}::${againstTeam}`, new Date(parsedTs).toISOString());
+            datedScoreMap.set(`${againstTeam}::${forTeam}`, new Date(parsedTs).toISOString());
+          }
+        }
       }
     }
-    extracted.sort((a, b) => b.priority - a.priority || b.timestamp - a.timestamp);
-    for (const item of extracted.slice(0, 15)) {
-      const { priority: _p, ...cleanMatch } = item;
-      recentMatches.push(cleanMatch);
+
+    const resultsHtml = wikitables.find((t) => /Home\s*\\\s*Away/i.test(t));
+    if (resultsHtml) {
+      const rGrid = parseWikiTableGrid(resultsHtml);
+      const colTeamNames: string[] = [];
+      for (let r = 1; r < rGrid.length; r += 1) {
+        if (rGrid[r]?.[0]) colTeamNames.push(rGrid[r][0]);
+      }
+      const extracted: MatchItem[] = [];
+      for (let r = 1; r < rGrid.length; r += 1) {
+        const homeName = normalizeIraqTeamName(rGrid[r]?.[0] || '');
+        if (!homeName) continue;
+        for (let c = 1; c < rGrid[r].length; c += 1) {
+          const awayName = normalizeIraqTeamName(colTeamNames[c - 1] || '');
+          if (!awayName || homeName === awayName) continue;
+          const cellVal = rGrid[r][c] || '';
+          const sm = cellVal.match(/^(\d+)\s*[–-]\s*(\d+)$/);
+          if (!sm) continue;
+          const hg = Number.parseInt(sm[1], 10);
+          const ag = Number.parseInt(sm[2], 10);
+          const datedIso =
+            datedScoreMap.get(`${homeName}::${awayName}`) ||
+            new Date(Date.now() - (extracted.length + 1) * 18 * 60 * 60 * 1000).toISOString();
+          extracted.push({
+            id: stableHashId(`irq-${homeName}-${awayName}`),
+            leagueId,
+            leagueName,
+            leagueLogo,
+            date: datedIso,
+            timestamp: new Date(datedIso).getTime(),
+            statusShort: 'FT',
+            statusLong: 'Full Time',
+            elapsed: null,
+            isLive: false,
+            isFinished: true,
+            venue: resolveMatchVenue(homeName, ''),
+            homeTeam: {
+              id: stableHashId(homeName),
+              name: homeName,
+              logo: resolveIraqTeamLogo(homeName),
+              winner: hg > ag ? true : hg < ag ? false : null,
+            },
+            awayTeam: {
+              id: stableHashId(awayName),
+              name: awayName,
+              logo: resolveIraqTeamLogo(awayName),
+              winner: ag > hg ? true : ag < hg ? false : null,
+            },
+            goals: { home: hg, away: ag },
+          });
+        }
+      }
+      extracted.sort((a, b) => b.timestamp - a.timestamp);
+      recentMatches = extracted.slice(0, 15);
     }
   }
 
@@ -1555,7 +1793,7 @@ async function fetchIraqStarsLeagueBundle(
       const cols = sGrid[i];
       if (cols.length < 4) continue;
       const playerName = cols[1];
-      const clubName = cols[2];
+      const clubName = normalizeIraqTeamName(cols[2]);
       const goals = Number.parseInt(cols[3], 10);
       if (!playerName || Number.isNaN(goals)) continue;
       topScorers.push({
@@ -1563,7 +1801,7 @@ async function fetchIraqStarsLeagueBundle(
         playerName,
         teamId: stableHashId(clubName),
         teamName: clubName,
-        teamLogo: IRQ_TEAM_LOGOS[clubName] || '',
+        teamLogo: resolveIraqTeamLogo(clubName),
         goals,
         assists: 0,
         appearances: standings.find((s) => s.teamName === clubName)?.played || 15,
@@ -1594,11 +1832,11 @@ async function fetchIraqStarsLeagueBundle(
     leagueId,
     season: iraqSeason,
     seasonLabel: formatSeasonLabel(iraqSeason, leagueId),
-    currentRound: computeCurrentRound(standings, [], [], recentMatches),
+    currentRound: computeCurrentRound(standings, liveMatches, upcomingMatches, recentMatches),
     standings,
-    liveMatches: [],
+    liveMatches,
     recentMatches,
-    upcomingMatches: [],
+    upcomingMatches,
     topScorers,
     topAssists: [],
     bestTeam: computeBestTeam(standings, null),
@@ -1612,7 +1850,7 @@ async function fetchIraqStarsLeagueBundle(
       fetchedAt: Date.now(),
       isStale: false,
       rateLimitRemaining: latestRateLimitRemaining,
-      note: apiNote || 'Iraq Stars League live 2026–27 standings & scorers feed active',
+      note: apiNote || 'Iraq Stars League live 2026–27 fixtures, live & standings feed active',
     },
   };
 }
@@ -1634,10 +1872,16 @@ async function fetchEspnFallbackBundle(
   }
 
   if (!slug) {
-    const rssNews = await fetchGlobalFootballNews();
+    const [rssNews, transferHeadlines] = await Promise.all([
+      fetchGlobalFootballNews(),
+      fetchTransferHeadlines(),
+    ]);
+    const fallbackSeason = getDefaultSeasonYear();
     return {
       leagueId,
-      season: null,
+      season: fallbackSeason,
+      seasonLabel: formatSeasonLabel(fallbackSeason, leagueId),
+      currentRound: null,
       standings: [],
       liveMatches: [],
       recentMatches: [],
@@ -1647,6 +1891,7 @@ async function fetchEspnFallbackBundle(
       bestTeam: null,
       injuries: [],
       transfers: [],
+      transferHeadlines,
       news: rssNews.slice(0, 8),
       meta: {
         source: 'public-feed',
@@ -1746,12 +1991,13 @@ async function fetchEspnFallbackBundle(
     }
   }
 
+  const threeHoursAgoMs = Date.now() - 3 * 60 * 60 * 1000;
   const liveMatches = allMatches.filter((m) => m.isLive);
   let allFinished = allMatches
     .filter((m) => m.isFinished)
     .sort((a, b) => b.timestamp - a.timestamp);
   let upcomingList = allMatches
-    .filter((m) => !m.isLive && !m.isFinished)
+    .filter((m) => !m.isLive && !m.isFinished && m.timestamp >= threeHoursAgoMs)
     .sort((a, b) => a.timestamp - b.timestamp);
 
   // For cup/UEFA leagues with bi-weekly matchdays (e.g. Champions League), expand window if empty
@@ -1781,7 +2027,7 @@ async function fetchEspnFallbackBundle(
       .filter((m) => m.isFinished)
       .sort((a, b) => b.timestamp - a.timestamp);
     upcomingList = allMatches
-      .filter((m) => !m.isLive && !m.isFinished)
+      .filter((m) => !m.isLive && !m.isFinished && m.timestamp >= threeHoursAgoMs)
       .sort((a, b) => a.timestamp - b.timestamp);
   }
 
@@ -2032,10 +2278,10 @@ async function fetchLeagueBundle(leagueId: number): Promise<LeagueBundle> {
             ? 'API-Football Free Plan restricts 2026 season; live public feed active'
             : 'API-Football cooldown; serving public live feed'
       );
-      bundleCache.set(leagueId, {
+      setBoundedMap(bundleCache, leagueId, {
         data: fallback,
         fetchedAt: Date.now(),
-        expiresAt: Date.now() + 2 * 60 * 1000,
+        expiresAt: Date.now() + (fallback.liveMatches.length > 0 ? 45 * 1000 : 2 * 60 * 1000),
       });
       return fallback;
     }
@@ -2121,10 +2367,10 @@ async function fetchLeagueBundle(leagueId: number): Promise<LeagueBundle> {
         leagueId,
         standingsRes.error || nextFixturesRes.error || 'API-Football unavailable for this season'
       );
-      bundleCache.set(leagueId, {
+      setBoundedMap(bundleCache, leagueId, {
         data: fallback,
         fetchedAt: Date.now(),
-        expiresAt: Date.now() + 2 * 60 * 1000,
+        expiresAt: Date.now() + (fallback.liveMatches.length > 0 ? 45 * 1000 : 2 * 60 * 1000),
       });
       return fallback;
     }
@@ -2234,9 +2480,10 @@ async function fetchGlobalLiveMatches(): Promise<LiveGlobalResponse> {
   }
 
   const espnLeagues = DEFAULT_LEAGUES.filter((l) => l.espnSlug);
+  const iraqLeague = ALL_KNOWN_LEAGUES.find((l) => l.id === 542);
   const allLive: MatchItem[] = [];
-  await Promise.all(
-    espnLeagues.map(async (league) => {
+  await Promise.all([
+    ...espnLeagues.map(async (league) => {
       if (!league.espnSlug) return;
       const sb = await fetchJsonWithTimeout<EspnScoreboardResp>(
         `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(league.espnSlug)}/scoreboard`,
@@ -2245,8 +2492,15 @@ async function fetchGlobalLiveMatches(): Promise<LiveGlobalResponse> {
       );
       const mapped = mapEspnEvents(sb.data?.events, league.id, league.nameEn, league.logo);
       allLive.push(...mapped.filter((m) => m.isLive));
-    })
-  );
+    }),
+    fetchIraq365LiveMatches(
+      542,
+      iraqLeague?.nameEn || 'Iraq Stars League',
+      iraqLeague?.logo || ''
+    ).then((iraqLive) => {
+      allLive.push(...iraqLive);
+    }),
+  ]);
 
   const payload: LiveGlobalResponse = {
     matches: allLive,
@@ -2263,7 +2517,9 @@ async function fetchGlobalLiveMatches(): Promise<LiveGlobalResponse> {
   return payload;
 }
 
-async function createServer() {
+let cachedApiApp: express.Express | null = null;
+
+export function createApiApp(): express.Express {
   const app = express();
   app.use(express.json());
 
@@ -2311,7 +2567,7 @@ async function createServer() {
 
       const { bundle: translated, fullyTranslated } = await translateBundleToSorani(bundle);
       if (fullyTranslated) {
-        soraniBundleCache.set(leagueId, {
+        setBoundedMap(soraniBundleCache, leagueId, {
           sourceFetchedAt: bundle.meta.fetchedAt,
           data: translated,
         });
@@ -2355,12 +2611,13 @@ async function createServer() {
         });
         if (!upstream.ok) return null;
         const arrBuf = await upstream.arrayBuffer();
+        if (arrBuf.byteLength === 0) return null;
         const entry = {
           data: Buffer.from(arrBuf),
           contentType: upstream.headers.get('content-type') || 'image/png',
           expiresAt: Date.now() + 24 * 60 * 60 * 1000,
         };
-        logoBufferCache.set(slug, entry);
+        setBoundedMap(logoBufferCache, slug, entry);
         return entry;
       } finally {
         clearTimeout(timer);
@@ -2449,6 +2706,19 @@ async function createServer() {
     }
   });
 
+  return app;
+}
+
+export function getApiApp(): express.Express {
+  if (!cachedApiApp) {
+    cachedApiApp = createApiApp();
+  }
+  return cachedApiApp;
+}
+
+async function startStandaloneServer() {
+  const app = getApiApp();
+
   if (!isProduction) {
     let viteMiddleware: ((req: Request, res: Response, next: (err?: unknown) => void) => void) | null =
       null;
@@ -2478,7 +2748,11 @@ async function createServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
+    app.get('*', (req: Request, res: Response) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
@@ -2488,7 +2762,9 @@ async function createServer() {
   });
 }
 
-createServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  startStandaloneServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

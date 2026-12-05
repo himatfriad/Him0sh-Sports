@@ -279,6 +279,7 @@ export const SORANI_CLUB_GLOSSARY: Record<string, string> = {
   'Duhok': 'دهۆک',
   'Al-Minaa': 'مینا',
   'Al-Quwa Al-Jawiya': 'قوە جەوییە',
+  'Al-Quwa': 'قوە جەوییە',
   'Ghaz Al-Shamal': 'غازی باکوور',
   'Al-Mosul': 'موسڵ',
   'Zakho': 'زاخۆ',
@@ -318,6 +319,14 @@ export const SORANI_VENUE_GLOSSARY: Record<string, string> = {
   'Diyala Stadium': 'یاریگای دیالە',
   'Karbala International Stadium': 'یاریگای نێودەوڵەتی کەربەلا',
   'Maysan Olympic Stadium': 'یاریگای ئۆڵیمپی میسان',
+  'Captain Sharar Haider Stadium': 'یاریگای کاپتن شەرار حەیدەر',
+  'Al-Shaab Stadium': 'یاریگای شەعب',
+  'Golan Stadium': 'یاریگای جۆلان',
+  'Al Ramadi Stadium': 'یاریگای ڕەمادی',
+  'Al-Ramadi Stadium': 'یاریگای ڕەمادی',
+  'Newroz International Stadium': 'یاریگای نێودەوڵەتی نەورۆز',
+  'Al-Saher Ahmed Radhi Stadium': 'یاریگای ئەحمەد ڕازی',
+  'Al-Madina International Stadium': 'یاریگای نێودەوڵەتی مەدینە',
 
   // Ukrainian Premier League Stadiums
   'Arena Lviv': 'یاریگای ئارێنا لڤیڤ',
