@@ -33,12 +33,47 @@ export function toWesternDigits(text: string): string {
   return text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (ch) => EASTERN_TO_WESTERN_DIGITS[ch] ?? ch);
 }
 
-// Pre-seed curated club & stadium glossaries into cache
+function normalizeLookupKey(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\b(fc|cf|sc|ac|as|sl|ss|rcd|rc|cd|ud|sd|ca|vfb|vfl|rb|tsg|sv|fsv|bsc|afc|sfc|kv|krc|kaa|gnk|fk|sk|bk|if|ik)\b/g, ' ')
+    .replace(/\b1\.\s*/g, ' ')
+    .replace(/[.'"-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const normalizedGlossaryCache = new Map<string, string>();
+
+// Pre-seed curated club & stadium glossaries into exact & normalized caches
 for (const [en, ku] of Object.entries(SORANI_CLUB_GLOSSARY)) {
-  soraniCache.set(en, toWesternDigits(ku));
+  const cleanKu = toWesternDigits(ku);
+  soraniCache.set(en, cleanKu);
+  soraniCache.set(en.toLowerCase(), cleanKu);
+  const norm = normalizeLookupKey(en);
+  if (norm) normalizedGlossaryCache.set(norm, cleanKu);
 }
 for (const [en, ku] of Object.entries(SORANI_VENUE_GLOSSARY)) {
-  soraniCache.set(en, toWesternDigits(ku));
+  const cleanKu = toWesternDigits(ku);
+  soraniCache.set(en, cleanKu);
+  soraniCache.set(en.toLowerCase(), cleanKu);
+  const norm = normalizeLookupKey(en);
+  if (norm) normalizedGlossaryCache.set(norm, cleanKu);
+}
+
+function findCachedSorani(text: string): string | undefined {
+  if (!text) return undefined;
+  const trimmed = text.trim();
+  const exact = soraniCache.get(trimmed) || soraniCache.get(trimmed.toLowerCase());
+  if (exact) return exact;
+  const norm = normalizeLookupKey(trimmed);
+  if (norm) {
+    const fromNorm = normalizedGlossaryCache.get(norm);
+    if (fromNorm) return fromNorm;
+  }
+  return undefined;
 }
 
 let lastTranslationError: string | undefined;
@@ -122,7 +157,7 @@ async function requestTranslationWithModel(
 async function translateBatchToSorani(
   entries: Array<{ text: string; kind: 'team' | 'player' | 'news' | 'injury' | 'venue' }>
 ): Promise<boolean> {
-  const uncached = entries.filter((e) => e.text && !soraniCache.has(e.text));
+  const uncached = entries.filter((e) => e.text && !findCachedSorani(e.text));
   if (uncached.length === 0) {
     lastTranslationError = undefined;
     return true;
@@ -213,7 +248,8 @@ async function translateBatchToSorani(
 
 function getKu(text: string): string {
   if (!text) return text;
-  return toWesternDigits(soraniCache.get(text) || text);
+  const found = findCachedSorani(text);
+  return toWesternDigits(found || text);
 }
 
 export async function translateBundleToSorani(
@@ -226,6 +262,9 @@ export async function translateBundleToSorani(
   }
   if (bundle.bestTeam) {
     requests.push({ text: bundle.bestTeam.teamName, kind: 'team' });
+    if (bundle.bestTeam.stadium) {
+      requests.push({ text: bundle.bestTeam.stadium, kind: 'venue' });
+    }
   }
 
   for (const m of [...bundle.liveMatches, ...bundle.upcomingMatches, ...bundle.recentMatches]) {
@@ -292,7 +331,11 @@ export async function translateBundleToSorani(
       teamName: getKu(p.teamName),
     })),
     bestTeam: bundle.bestTeam
-      ? { ...bundle.bestTeam, teamName: getKu(bundle.bestTeam.teamName) }
+      ? {
+          ...bundle.bestTeam,
+          teamName: getKu(bundle.bestTeam.teamName),
+          stadium: bundle.bestTeam.stadium ? getKu(bundle.bestTeam.stadium) : bundle.bestTeam.stadium,
+        }
       : null,
     transfers: bundle.transfers.map((tr) => ({
       ...tr,

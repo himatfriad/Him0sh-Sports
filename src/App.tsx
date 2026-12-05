@@ -490,13 +490,12 @@ export default function App() {
                             initial={{ scale: 0.85, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             transition={{ duration: 0.28 }}
-                            className="p-1 rounded-xl border shrink-0 transition-colors duration-500"
+                            className="p-1.5 rounded-xl border-2 bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 ring-1 ring-black/10 dark:ring-white/30 shrink-0 transition-colors duration-500"
                             style={{
-                              backgroundColor: activeTheme.surfaceTint,
-                              borderColor: activeTheme.borderAccent,
+                              borderColor: activeTheme.primary,
                             }}
                           >
-                            <TeamLogo src={activeLeague.logo} name={activeLeague.nameEn} size="md" />
+                            <TeamLogo src={activeLeague.logo} name={activeLeague.nameEn} size="md" framed={false} />
                           </motion.div>
                           <div className="min-w-0 text-right">
                             <div
@@ -721,14 +720,14 @@ export default function App() {
                             initial={{ scale: 0.85, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             transition={{ duration: 0.3 }}
-                            className="w-16 h-16 xl:w-20 xl:h-20 rounded-2xl border-2 bg-white dark:bg-slate-900 p-2.5 flex items-center justify-center shrink-0 shadow-sm"
-                            style={{ borderColor: activeTheme.borderAccent }}
+                            className="w-16 h-16 xl:w-20 xl:h-20 rounded-2xl border-2 bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 ring-2 ring-slate-900/10 dark:ring-white/35 p-2.5 flex items-center justify-center shrink-0 shadow-md"
+                            style={{ borderColor: activeTheme.primary }}
                           >
                             <img
                               src={activeLeague.logo}
                               alt={activeLeague.nameEn}
                               referrerPolicy="no-referrer"
-                              className="w-full h-full object-contain select-none"
+                              className="w-full h-full object-contain select-none drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]"
                             />
                           </motion.div>
 
@@ -744,12 +743,12 @@ export default function App() {
                               title={settings.lang === 'ckb' ? 'گۆڕین بۆ خولی دواتر' : 'Switch to next league'}
                               className="mt-1.5 inline-flex items-center gap-2 text-xs xl:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors max-w-full cursor-pointer"
                             >
-                              <div className="w-6 h-6 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 p-0.5 flex items-center justify-center shrink-0">
+                              <div className="w-7 h-7 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/80 dark:border-white/60 ring-1 ring-black/10 dark:ring-white/25 p-1 flex items-center justify-center shrink-0 shadow-2xs">
                                 <img
                                   src={nextLeague.logo}
                                   alt={nextLeague.nameEn}
                                   referrerPolicy="no-referrer"
-                                  className="w-full h-full object-contain"
+                                  className="w-full h-full object-contain drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.45)]"
                                 />
                               </div>
                               <span className="truncate">

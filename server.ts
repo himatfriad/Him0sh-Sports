@@ -647,6 +647,303 @@ function cleanWikiValue(raw?: string): string | null {
   return cleaned.split(',')[0].trim() || null;
 }
 
+const KNOWN_CLUB_TROPHIES: Record<string, string[]> = {
+  'real madrid': [
+    'crown|36|La Liga|لالیگا',
+    'trophy|15|Champions League|پاڵەوانانی ئەوروپا',
+    'award|20|Copa del Rey|جامی شا',
+    'star|13|Supercopa|سوپەرکۆپا',
+    'globe|5|Club World Cup|جامی جیهانی',
+    'star|6|UEFA Super Cup|سوپەری ئەوروپا',
+  ],
+  'barcelona': [
+    'crown|28|La Liga|لالیگا',
+    'trophy|5|Champions League|پاڵەوانانی ئەوروپا',
+    'award|32|Copa del Rey|جامی شا',
+    'star|16|Supercopa|سوپەرکۆپا',
+    'globe|3|Club World Cup|جامی جیهانی',
+    'star|5|UEFA Super Cup|سوپەری ئەوروپا',
+  ],
+  'atletico madrid': [
+    'crown|11|La Liga|لالیگا',
+    'trophy|3|Europa League|یۆرۆپا لیگ',
+    'award|10|Copa del Rey|جامی شا',
+    'star|3|UEFA Super Cup|سوپەری ئەوروپا',
+  ],
+  'bayern munich': [
+    'crown|34|Bundesliga|بوندسلیگا',
+    'trophy|6|Champions League|پاڵەوانانی ئەوروپا',
+    'award|20|DFB-Pokal|جامی ئەڵمانیا',
+    'star|10|DFL-Supercup|سوپەری ئەڵمانیا',
+    'globe|2|Club World Cup|جامی جیهانی',
+    'star|2|UEFA Super Cup|سوپەری ئەوروپا',
+  ],
+  'borussia dortmund': [
+    'crown|8|German Titles|خولی ئەڵمانیا',
+    'trophy|1|Champions League|پاڵەوانانی ئەوروپا',
+    'award|5|DFB-Pokal|جامی ئەڵمانیا',
+    'star|6|DFL-Supercup|سوپەری ئەڵمانیا',
+  ],
+  'bayer leverkusen': [
+    'crown|1|Bundesliga|بوندسلیگا',
+    'trophy|1|UEFA Cup|جامی ئەوروپا',
+    'award|2|DFB-Pokal|جامی ئەڵمانیا',
+    'star|1|DFL-Supercup|سوپەری ئەڵمانیا',
+  ],
+  'arsenal': [
+    'crown|13|League Titles|خولی ئینگلیزی',
+    'award|14|FA Cup|جامی ئێف ئەی',
+    'trophy|2|League Cup|جامی کاراباو',
+    'star|17|Community Shield|قەڵغانی خێرخوازی',
+  ],
+  'liverpool': [
+    'crown|20|League Titles|خولی ئینگلیزی',
+    'trophy|6|Champions League|پاڵەوانانی ئەوروپا',
+    'award|8|FA Cup|جامی ئێف ئەی',
+    'trophy|10|League Cup|جامی کاراباو',
+    'star|4|UEFA Super Cup|سوپەری ئەوروپا',
+    'globe|1|Club World Cup|جامی جیهانی',
+  ],
+  'manchester city': [
+    'crown|10|League Titles|خولی ئینگلیزی',
+    'trophy|1|Champions League|پاڵەوانانی ئەوروپا',
+    'award|7|FA Cup|جامی ئێف ئەی',
+    'trophy|8|League Cup|جامی کاراباو',
+    'globe|1|Club World Cup|جامی جیهانی',
+    'star|7|Community Shield|قەڵغانی خێرخوازی',
+  ],
+  'manchester united': [
+    'crown|20|League Titles|خولی ئینگلیزی',
+    'trophy|3|Champions League|پاڵەوانانی ئەوروپا',
+    'award|13|FA Cup|جامی ئێف ئەی',
+    'trophy|6|League Cup|جامی کاراباو',
+    'star|21|Community Shield|قەڵغانی خێرخوازی',
+    'globe|1|Club World Cup|جامی جیهانی',
+  ],
+  'chelsea': [
+    'crown|6|League Titles|خولی ئینگلیزی',
+    'trophy|2|Champions League|پاڵەوانانی ئەوروپا',
+    'trophy|2|Europa League|یۆرۆپا لیگ',
+    'award|8|FA Cup|جامی ئێف ئەی',
+    'trophy|5|League Cup|جامی کاراباو',
+    'globe|1|Club World Cup|جامی جیهانی',
+  ],
+  'inter milan': [
+    'crown|20|Serie A|سێریا ئەی',
+    'trophy|3|Champions League|پاڵەوانانی ئەوروپا',
+    'award|9|Coppa Italia|جامی ئیتاڵیا',
+    'star|8|Supercoppa|سوپەری ئیتاڵیا',
+    'trophy|3|UEFA Cup|جامی ئەوروپا',
+  ],
+  'ac milan': [
+    'crown|19|Serie A|سێریا ئەی',
+    'trophy|7|Champions League|پاڵەوانانی ئەوروپا',
+    'award|5|Coppa Italia|جامی ئیتاڵیا',
+    'star|8|Supercoppa|سوپەری ئیتاڵیا',
+    'star|5|UEFA Super Cup|سوپەری ئەوروپا',
+  ],
+  'juventus': [
+    'crown|36|Serie A|سێریا ئەی',
+    'trophy|2|Champions League|پاڵەوانانی ئەوروپا',
+    'award|15|Coppa Italia|جامی ئیتاڵیا',
+    'star|9|Supercoppa|سوپەری ئیتاڵیا',
+    'trophy|3|UEFA Cup|جامی ئەوروپا',
+  ],
+  'napoli': [
+    'crown|4|Serie A|سێریا ئەی',
+    'award|6|Coppa Italia|جامی ئیتاڵیا',
+    'star|2|Supercoppa|سوپەری ئیتاڵیا',
+    'trophy|1|UEFA Cup|جامی ئەوروپا',
+  ],
+  'lazio': [
+    'crown|2|Serie A|سێریا ئەی',
+    'award|7|Coppa Italia|جامی ئیتاڵیا',
+    'star|5|Supercoppa|سوپەری ئیتاڵیا',
+    'trophy|1|UEFA Super Cup|سوپەری ئەوروپا',
+  ],
+  'as roma': [
+    'crown|3|Serie A|سێریا ئەی',
+    'award|9|Coppa Italia|جامی ئیتاڵیا',
+    'star|2|Supercoppa|سوپەری ئیتاڵیا',
+    'trophy|1|Conference League|کۆنفرانس لیگ',
+  ],
+  'paris saint-germain': [
+    'crown|13|Ligue 1|لیگ 1',
+    'trophy|1|Champions League|پاڵەوانانی ئەوروپا',
+    'award|16|Coupe de France|جامی فەرەنسا',
+    'trophy|9|Coupe de la Ligue|جامی خول',
+    'star|13|Trophée des Champions|سوپەری فەرەنسا',
+  ],
+  'al-hilal': [
+    'crown|19|Saudi League|خولی سعودی',
+    'trophy|4|AFC Champions League|پاڵەوانانی ئاسیا',
+    'award|11|King Cup|جامی شا',
+    'star|5|Saudi Super Cup|سوپەری سعودی',
+    'trophy|2|Asian Super Cup|سوپەری ئاسیا',
+  ],
+  'al-nassr': [
+    'crown|9|Saudi League|خولی سعودی',
+    'award|6|King Cup|جامی شا',
+    'star|2|Saudi Super Cup|سوپەری سعودی',
+    'trophy|1|Arab Champions Cup|جامی عەرەب',
+  ],
+  'al-ittihad': [
+    'crown|10|Saudi League|خولی سعودی',
+    'trophy|2|AFC Champions League|پاڵەوانانی ئاسیا',
+    'award|10|King Cup|جامی شا',
+    'star|1|Saudi Super Cup|سوپەری سعودی',
+  ],
+  'shakhtar donetsk': [
+    'crown|15|Ukrainian League|خولی ئۆکرانی',
+    'award|14|Ukrainian Cup|جامی ئۆکرانیا',
+    'star|9|Super Cup|سوپەری ئۆکرانیا',
+    'trophy|1|UEFA Cup|جامی ئەوروپا',
+  ],
+  'dynamo kyiv': [
+    'crown|16|Ukrainian League|خولی ئۆکرانی',
+    'award|13|Ukrainian Cup|جامی ئۆکرانیا',
+    'star|9|Super Cup|سوپەری ئۆکرانیا',
+    'trophy|2|Cup Winners Cup|جامی براوەکانی ئەوروپا',
+  ],
+  'al-shorta': [
+    'crown|7|Iraq League|خولی عێراق',
+    'award|1|Iraq Cup|جامی عێراق',
+    'star|1|Iraq Super Cup|سوپەری عێراق',
+  ],
+  'al-zawraa': [
+    'crown|14|Iraq League|خولی عێراق',
+    'award|16|Iraq Cup|جامی عێراق',
+    'star|5|Iraq Super Cup|سوپەری عێراق',
+  ],
+  'al-quwa al-jawiya': [
+    'crown|7|Iraq League|خولی عێراق',
+    'trophy|3|AFC Cup|جامی ئاسیا',
+    'award|6|Iraq Cup|جامی عێراق',
+    'star|2|Iraq Super Cup|سوپەری عێراق',
+  ],
+  'erbil': [
+    'crown|4|Iraq League|خولی عێراق',
+  ],
+  'duhok': [
+    'crown|1|Iraq League|خولی عێراق',
+    'trophy|1|Gulf Club Cup|جامی کەنداو',
+  ],
+};
+
+const COMP_PATTERNS: Array<{
+  regex: RegExp;
+  kind: string;
+  en: string;
+  ku: string;
+}> = [
+  { regex: /uefa champions league|champions league|european cup/i, kind: 'trophy', en: 'Champions League', ku: 'پاڵەوانانی ئەوروپا' },
+  { regex: /afc champions league/i, kind: 'trophy', en: 'AFC Champions League', ku: 'پاڵەوانانی ئاسیا' },
+  { regex: /europa league|uefa cup/i, kind: 'trophy', en: 'Europa League', ku: 'یۆرۆپا لیگ' },
+  { regex: /conference league/i, kind: 'trophy', en: 'Conference League', ku: 'کۆنفرانس لیگ' },
+  { regex: /club world cup/i, kind: 'globe', en: 'Club World Cup', ku: 'جامی جیهانی' },
+  { regex: /uefa super cup/i, kind: 'star', en: 'UEFA Super Cup', ku: 'سوپەری ئەوروپا' },
+  { regex: /la liga/i, kind: 'crown', en: 'La Liga', ku: 'لالیگا' },
+  { regex: /premier league|first division/i, kind: 'crown', en: 'League Titles', ku: 'نازناوی خول' },
+  { regex: /serie a/i, kind: 'crown', en: 'Serie A', ku: 'سێریا ئەی' },
+  { regex: /bundesliga/i, kind: 'crown', en: 'Bundesliga', ku: 'بوندسلیگا' },
+  { regex: /ligue 1/i, kind: 'crown', en: 'Ligue 1', ku: 'لیگ 1' },
+  { regex: /copa del rey/i, kind: 'award', en: 'Copa del Rey', ku: 'جامی شا' },
+  { regex: /fa cup/i, kind: 'award', en: 'FA Cup', ku: 'جامی ئێف ئەی' },
+  { regex: /league cup|efl cup/i, kind: 'trophy', en: 'League Cup', ku: 'جامی خول' },
+  { regex: /coppa italia/i, kind: 'award', en: 'Coppa Italia', ku: 'جامی ئیتاڵیا' },
+  { regex: /dfb-pokal/i, kind: 'award', en: 'DFB-Pokal', ku: 'جامی ئەڵمانیا' },
+  { regex: /coupe de france/i, kind: 'award', en: 'Coupe de France', ku: 'جامی فەرەنسا' },
+  { regex: /supercopa|supercup|supercoppa|community shield|trophée des champions/i, kind: 'star', en: 'Super Cup', ku: 'جامی سوپەر' },
+  { regex: /league titles?|national championships?/i, kind: 'crown', en: 'League Titles', ku: 'نازناوی خول' },
+  { regex: /trophies|major honours|major trophies/i, kind: 'trophy', en: 'Total Trophies', ku: 'کۆی نازناوەکان' },
+];
+
+const WORD_NUMBERS: Record<string, string> = {
+  once: '1',
+  one: '1',
+  two: '2',
+  twice: '2',
+  three: '3',
+  four: '4',
+  five: '5',
+  six: '6',
+  seven: '7',
+  eight: '8',
+  nine: '9',
+  ten: '10',
+  eleven: '11',
+  twelve: '12',
+};
+
+function buildCompactAchievements(teamName: string, extract: string): string[] {
+  const norm = teamName
+    .toLowerCase()
+    .replace(/\b(fc|cf|sc|ac|as|ssc|vfb|vfl)\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const aliasMap: Record<string, string> = {
+    'inter': 'inter milan',
+    'internazionale': 'inter milan',
+    'milan': 'ac milan',
+    'roma': 'as roma',
+    'atlético madrid': 'atletico madrid',
+    'bayern': 'bayern munich',
+    'bayern münchen': 'bayern munich',
+    'psg': 'paris saint-germain',
+    'man city': 'manchester city',
+    'man united': 'manchester united',
+    'man utd': 'manchester united',
+    'al hilal': 'al-hilal',
+    'al nassr': 'al-nassr',
+    'al ittihad': 'al-ittihad',
+    'al shorta': 'al-shorta',
+    'al zawraa': 'al-zawraa',
+    'al quwa al jawiya': 'al-quwa al-jawiya',
+    'quwa al jawiya': 'al-quwa al-jawiya',
+  };
+
+  const canonicalKey = aliasMap[norm] || norm;
+  if (KNOWN_CLUB_TROPHIES[canonicalKey]) {
+    return KNOWN_CLUB_TROPHIES[canonicalKey].slice(0, 6);
+  }
+  if (KNOWN_CLUB_TROPHIES[teamName.trim().toLowerCase()]) {
+    return KNOWN_CLUB_TROPHIES[teamName.trim().toLowerCase()].slice(0, 6);
+  }
+
+  if (!extract) return [];
+
+  const results: string[] = [];
+  const usedLabels = new Set<string>();
+
+  for (const comp of COMP_PATTERNS) {
+    if (results.length >= 6) break;
+    const compMatch = extract.match(
+      new RegExp(
+        `(?:(\\d+|once|one|two|twice|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s+(?:[a-z\\s-]{0,18})?(${comp.regex.source})|(${comp.regex.source})(?:\\s*\\((\\d+)\\)|\\s+(once|one|two|twice|three|four|five|six|seven|eight|nine|ten)\\s+times?))`,
+        'i'
+      )
+    );
+    if (compMatch) {
+      const rawNum = (compMatch[1] || compMatch[4] || compMatch[5] || '').toLowerCase();
+      const count = WORD_NUMBERS[rawNum] || (/^\d+$/.test(rawNum) ? rawNum : '');
+      if (count && !usedLabels.has(comp.en)) {
+        usedLabels.add(comp.en);
+        results.push(`${comp.kind}|${count}|${comp.en}|${comp.ku}`);
+      }
+    }
+  }
+
+  if (results.length === 0) {
+    const totalMatch = extract.match(/(\d+)\s+(?:major\s+)?(?:trophies|honours|titles)/i);
+    if (totalMatch?.[1]) {
+      results.push(`trophy|${totalMatch[1]}|Major Trophies|نازناوی گەورە`);
+    }
+  }
+
+  return results.slice(0, 6);
+}
+
 async function fetchClubProfile(teamName: string): Promise<ClubProfileInfo> {
   const cacheKey = teamName.trim().toLowerCase();
   const cached = clubProfileCache.get(cacheKey);
@@ -740,21 +1037,12 @@ async function fetchClubProfile(teamName: string): Promise<ClubProfileInfo> {
       }
 
       const extract = (page.extract || '').replace(/\s+/g, ' ').trim();
-      if (extract) {
-        const sentences = extract
-          .split(/(?<=[.!?])\s+/)
-          .map((s) => s.trim())
-          .filter((s) => s.length > 20 && s.length < 240);
-        const honorSentences = sentences.filter((s) =>
-          /(won|titles?|cups?|championships?|champions league|troph|most successful|record|honours)/i.test(
-            s
-          )
-        );
-        profile.achievements = honorSentences.slice(0, 3);
-      }
+      profile.achievements = buildCompactAchievements(teamName, extract);
+    } else {
+      profile.achievements = buildCompactAchievements(teamName, '');
     }
   } catch {
-    // non-fatal club enrichment fallback
+    profile.achievements = buildCompactAchievements(teamName, '');
   }
 
   clubProfileCache.set(cacheKey, {

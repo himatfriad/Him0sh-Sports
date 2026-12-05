@@ -91,11 +91,11 @@
 }
 
 .animate-ticker-ltr {
-  animation: ticker-ltr 55s linear infinite;
+  animation: ticker-ltr 95s linear infinite;
 }
 
 .animate-ticker-rtl {
-  animation: ticker-rtl 55s linear infinite;
+  animation: ticker-rtl 95s linear infinite;
 }
 
 .ticker-container:hover .animate-ticker-ltr,

@@ -225,12 +225,12 @@ export function BottomBroadcastTicker({
   return (
     <footer
       dir="ltr"
-      className="shrink-0 h-12 bg-white dark:bg-[#0A0F1A] border-t-2 flex items-center overflow-hidden ticker-container"
+      className="shrink-0 h-14 bg-white dark:bg-[#0A0F1A] border-t-2 flex items-center overflow-hidden ticker-container"
       style={{ borderColor: theme.borderAccent }}
     >
       {/* BOTTOM-LEFT: YouTube Logo (360° self-spin + HIM0SH reveal, click = Settings) + Live Clock (e.g. 4:34 PM) */}
       {showBrandClock && (
-        <div className="h-full px-3 flex items-center gap-2.5 shrink-0 border-e border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#080D17] z-20">
+        <div className="h-full px-3.5 flex items-center gap-2.5 shrink-0 border-e border-slate-200 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#080D17] z-20">
           <ChannelWatermark
             theme={theme}
             compact
@@ -240,7 +240,7 @@ export function BottomBroadcastTicker({
           {clockStr && (
             <div
               dir="ltr"
-              className="font-mono-tabular text-sm font-extrabold text-slate-900 dark:text-white whitespace-nowrap tracking-tight"
+              className="font-mono-tabular text-base font-extrabold text-slate-900 dark:text-white whitespace-nowrap tracking-tight"
             >
               {clockStr}
             </div>
@@ -259,10 +259,10 @@ export function BottomBroadcastTicker({
           style={{ backgroundColor: theme.surfaceTint }}
         >
           <span
-            className="w-2 h-2 rounded-sm shrink-0"
+            className="w-2.5 h-2.5 rounded-sm shrink-0"
             style={{ backgroundColor: theme.primary }}
           />
-          <span className="text-sm font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
+          <span className="text-base font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
             {lang === 'ckb' ? 'هەواڵ' : 'News'}
           </span>
         </div>
@@ -271,16 +271,16 @@ export function BottomBroadcastTicker({
         <div className="flex-1 min-w-0 overflow-hidden relative flex items-center">
           <div className={`flex items-center whitespace-nowrap ${animClass}`}>
             {[0, 1].map((dup) => (
-              <div key={dup} className="flex items-center gap-6 px-4 shrink-0">
+              <div key={dup} className="flex items-center gap-7 px-4 shrink-0">
                 {entries.map((entry) => (
-                  <span key={`${dup}-${entry.id}`} className="inline-flex items-center gap-2 text-xs xl:text-[13px]">
+                  <span key={`${dup}-${entry.id}`} className="inline-flex items-center gap-2.5 text-sm xl:text-base">
                     <span
-                      className="font-bold shrink-0"
+                      className="font-extrabold shrink-0"
                       style={{ color: entry.accent === theme.secondary ? theme.primary : entry.accent }}
                     >
                       [{entry.category}]
                     </span>
-                    <span className="text-slate-800 dark:text-slate-200 font-medium">{entry.text}</span>
+                    <span className="text-slate-900 dark:text-slate-100 font-semibold">{entry.text}</span>
                     <span className="text-slate-400 dark:text-slate-600 mx-1" aria-hidden="true">
                       ◆
                     </span>

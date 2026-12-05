@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Award, Calendar, Crown, Landmark, Shield, Trophy, User } from 'lucide-react';
+import { Award, Calendar, Crown, Globe, Landmark, Shield, Star, Trophy, User } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
   BestTeamStats,
@@ -417,8 +417,8 @@ export function LeftShowcasePanel({
                         </div>
 
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-center shrink-0 p-1 shadow-2xs">
-                            <TeamLogo src={row.teamLogo} name={row.teamName} size="md" />
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/80 dark:border-white/60 ring-1 ring-black/10 dark:ring-white/25 flex items-center justify-center shrink-0 p-1 shadow-xs">
+                            <TeamLogo src={row.teamLogo} name={row.teamName} size="md" framed={false} />
                           </div>
                           <span className="text-sm xl:text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate leading-normal py-0.5">
                             {row.teamName}
@@ -670,14 +670,15 @@ export function LeftShowcasePanel({
                     }}
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-16 h-16 xl:w-20 xl:h-20 rounded-full bg-white dark:bg-slate-900 border-2 p-2 flex items-center justify-center shrink-0 shadow-sm"
+                      <div
+                        className="w-16 h-16 xl:w-20 xl:h-20 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border-2 ring-2 ring-slate-900/10 dark:ring-white/30 p-2 flex items-center justify-center shrink-0 shadow-md"
                         style={{ borderColor: theme.primary }}
                       >
                         <img
                           src={bestTeam.teamLogo}
                           alt={bestTeam.teamName}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain"
+                          className="w-full h-full object-contain drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]"
                         />
                       </div>
                       <div className="min-w-0">
@@ -814,19 +815,66 @@ export function LeftShowcasePanel({
                     )}
 
                     {bestTeam.achievements && bestTeam.achievements.length > 0 ? (
-                      <ul dir="ltr" className="space-y-1.5 text-[11.5px] text-slate-700 dark:text-slate-300 leading-relaxed">
-                        {bestTeam.achievements.map((item, i) => (
-                          <li
-                            key={i}
-                            className="flex items-start gap-2 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/70 px-2.5 py-1.5"
-                          >
-                            <Trophy
-                              className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-500"
-                            />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                        {bestTeam.achievements.slice(0, 6).map((item, i) => {
+                          const parts = item.split('|');
+                          if (parts.length === 4) {
+                            const [kind, count, labelEn, labelKu] = parts;
+                            const TrophyIcon =
+                              kind === 'crown'
+                                ? Crown
+                                : kind === 'award'
+                                  ? Award
+                                  : kind === 'globe'
+                                    ? Globe
+                                    : kind === 'star'
+                                      ? Star
+                                      : Trophy;
+                            const iconColor =
+                              kind === 'crown'
+                                ? 'text-amber-500'
+                                : kind === 'globe'
+                                  ? 'text-sky-500'
+                                  : kind === 'award'
+                                    ? 'text-emerald-500'
+                                    : kind === 'star'
+                                      ? 'text-violet-500'
+                                      : 'text-amber-500';
+                            return (
+                              <div
+                                key={i}
+                                className="flex items-center gap-2 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/85 dark:border-slate-700/75 px-2.5 py-1.5 min-w-0"
+                              >
+                                <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center shrink-0">
+                                  <TrophyIcon className={`w-4 h-4 ${iconColor}`} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-baseline gap-1">
+                                    <span
+                                      dir="ltr"
+                                      className="font-display text-sm xl:text-base font-extrabold tabular-nums text-slate-900 dark:text-white leading-none"
+                                    >
+                                      {count}×
+                                    </span>
+                                  </div>
+                                  <div className="text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 truncate leading-tight mt-0.5">
+                                    {lang === 'ckb' ? labelKu : labelEn}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div
+                              key={i}
+                              className="col-span-2 flex items-center gap-2 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-slate-200/70 dark:border-slate-800/75 px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 min-w-0"
+                            >
+                              <Trophy className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                              <span className="truncate">{item}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     ) : (
                       <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed px-1">
                         {lang === 'ckb'
