@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { LeagueTheme, StandingRow } from '../types/football.ts';
@@ -17,6 +17,209 @@ interface StandingsPanelProps {
   rotationSeconds: number;
   leagueId: number;
   isMobile?: boolean;
+}
+
+type ZoneTier = 'primary' | 'secondary' | 'relegation' | 'none';
+
+function getFallbackZoneByLeague(leagueId: number, rank: number, totalTeams: number): ZoneTier {
+  if (leagueId === 140) {
+    if (rank <= 5) return 'primary';
+    if (rank === 6 || rank === 7) return 'secondary';
+    if (totalTeams >= 18 && rank >= totalTeams - 2) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 39 || leagueId === 78 || leagueId === 135) {
+    if (rank <= 4) return 'primary';
+    if (rank === 5 || (leagueId !== 39 && rank <= 7)) return 'secondary';
+    if (totalTeams >= 16 && rank >= totalTeams - 2) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 61) {
+    if (rank <= 4) return 'primary';
+    if (rank <= 7) return 'secondary';
+    if (totalTeams >= 18 && rank >= totalTeams - 2) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 88) {
+    if (rank <= 3) return 'primary';
+    if (rank <= 5) return 'secondary';
+    if (totalTeams >= 16 && rank >= totalTeams - 2) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 94 || leagueId === 203 || leagueId === 179) {
+    if (rank <= 2) return 'primary';
+    if (rank <= 4) return 'secondary';
+    if (totalTeams >= 16 && rank >= totalTeams - 2) return 'relegation';
+    if (totalTeams >= 10 && totalTeams < 16 && rank >= totalTeams - 1) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 333) {
+    if (rank === 1) return 'primary';
+    if (rank === 2 || rank === 3) return 'secondary';
+    if (totalTeams >= 14 && rank >= totalTeams - 3) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 307) {
+    if (rank <= 3) return 'primary';
+    if (totalTeams >= 16 && rank >= totalTeams - 2) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 542) {
+    if (rank === 1) return 'primary';
+    if (rank <= 3) return 'secondary';
+    if (totalTeams >= 18 && rank >= totalTeams - 3) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 2 || leagueId === 3 || leagueId === 848) {
+    if (rank <= 8) return 'primary';
+    if (rank <= 24) return 'secondary';
+    return 'relegation';
+  }
+  if (leagueId === 40 || leagueId === 79 || leagueId === 141 || leagueId === 136 || leagueId === 62) {
+    if (rank <= 2) return 'primary';
+    if (rank <= 6) return 'secondary';
+    if (totalTeams >= 18 && rank >= totalTeams - 2) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 71) {
+    if (rank <= 4) return 'primary';
+    if (rank <= 12) return 'secondary';
+    if (totalTeams >= 18 && rank >= totalTeams - 3) return 'relegation';
+    return 'none';
+  }
+  if (leagueId === 128) {
+    if (rank <= 3) return 'primary';
+    if (rank <= 9) return 'secondary';
+    return 'none';
+  }
+  if (leagueId === 262) {
+    if (rank <= 6) return 'primary';
+    if (rank <= 10) return 'secondary';
+    return 'none';
+  }
+  if (leagueId === 253) {
+    if (rank <= 7) return 'primary';
+    if (rank <= 9) return 'secondary';
+    return 'none';
+  }
+  if (rank <= 4) return 'primary';
+  if (rank <= 6) return 'secondary';
+  if (totalTeams >= 16 && rank >= totalTeams - 2) return 'relegation';
+  return 'none';
+}
+
+function classifyStandingZone(
+  row: StandingRow,
+  leagueId: number,
+  totalTeams: number,
+  hasAnyDescription: boolean
+): ZoneTier {
+  const d = (row.description || '').trim().toLowerCase();
+  if (d) {
+    if (
+      d.includes('relegat') ||
+      d.includes('eliminated')
+    ) {
+      return 'relegation';
+    }
+    if (
+      d.includes('champions league') ||
+      d.includes('round of 16') ||
+      (d.includes('libertadores') && !d.includes('qualif')) ||
+      (d.includes('promotion') && !d.includes('playoff') && !d.includes('play-off')) ||
+      d.includes('championship playoffs') ||
+      d.includes('liguilla') ||
+      d === 'playoffs'
+    ) {
+      return 'primary';
+    }
+    if (
+      d.includes('europa') ||
+      d.includes('conference') ||
+      d.includes('sudamericana') ||
+      d.includes('arab club') ||
+      d.includes('gulf club') ||
+      d.includes('afc cup') ||
+      d.includes('afc champions league two') ||
+      d.includes('knockout phase') ||
+      d.includes('promotion playoff') ||
+      d.includes('promotion play-off') ||
+      d.includes('european playoffs') ||
+      d.includes('libertadores qual') ||
+      d.includes('play-in') ||
+      d.includes('wild card')
+    ) {
+      return 'secondary';
+    }
+    return 'none';
+  }
+
+  if (!hasAnyDescription) {
+    return getFallbackZoneByLeague(leagueId, row.rank, totalTeams);
+  }
+  return 'none';
+}
+
+function formatRankRanges(ranks: number[]): string {
+  if (ranks.length === 0) return '';
+  const sorted = [...new Set(ranks)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  let start = sorted[0];
+  let end = sorted[0];
+  for (let i = 1; i < sorted.length; i += 1) {
+    if (sorted[i] === end + 1) {
+      end = sorted[i];
+    } else {
+      parts.push(start === end ? String(start) : `${start}-${end}`);
+      start = sorted[i];
+      end = sorted[i];
+    }
+  }
+  parts.push(start === end ? String(start) : `${start}-${end}`);
+  return parts.join(', ');
+}
+
+function getZoneLegendLabels(leagueId: number, lang: 'ckb' | 'en') {
+  if (leagueId === 2 || leagueId === 3 || leagueId === 848) {
+    return {
+      primary: lang === 'ckb' ? 'قۆناغی 16' : 'R16',
+      secondary: lang === 'ckb' ? 'پلەیئۆف' : 'Play-offs',
+      relegation: lang === 'ckb' ? 'دەرچوون' : 'Elim.',
+    };
+  }
+  if (leagueId === 307 || leagueId === 542 || leagueId === 17) {
+    return {
+      primary: lang === 'ckb' ? 'چامپیۆنزلیگی ئاسیا' : 'AFC Elite',
+      secondary: lang === 'ckb' ? 'جامی یانەکان' : 'Regional',
+      relegation: lang === 'ckb' ? 'دابەزین' : 'Relegation',
+    };
+  }
+  if (leagueId === 40 || leagueId === 79 || leagueId === 141 || leagueId === 136 || leagueId === 62) {
+    return {
+      primary: lang === 'ckb' ? 'سەرکەوتن' : 'Promotion',
+      secondary: lang === 'ckb' ? 'پلەیئۆف' : 'Play-offs',
+      relegation: lang === 'ckb' ? 'دابەزین' : 'Relegation',
+    };
+  }
+  if (leagueId === 71 || leagueId === 128 || leagueId === 253 || leagueId === 262) {
+    return {
+      primary: lang === 'ckb' ? 'پاڵەوانان / سەرکەوتن' : 'Champions / PO',
+      secondary: lang === 'ckb' ? 'ئەمەریکا / پاڵاوتن' : 'Continental / Qual',
+      relegation: lang === 'ckb' ? 'دابەزین' : 'Relegation',
+    };
+  }
+  if (leagueId === 144) {
+    return {
+      primary: lang === 'ckb' ? 'پلەیئۆفی پاڵەوانیەتی' : 'Title PO',
+      secondary: lang === 'ckb' ? 'پلەیئۆفی ئەوروپا' : 'Euro PO',
+      relegation: lang === 'ckb' ? 'دابەزین' : 'Relegation',
+    };
+  }
+  return {
+    primary: lang === 'ckb' ? 'چامپیۆنزلیگ' : 'UCL',
+    secondary: lang === 'ckb' ? 'ئەوروپا / کۆنفرانس' : 'UEL / UECL',
+    relegation: lang === 'ckb' ? 'دابەزین' : 'Relegation',
+  };
 }
 
 export function StandingsPanel({
@@ -50,20 +253,45 @@ export function StandingsPanel({
     (activePage + 1) * pageSize
   );
 
-  const getRankBadgeClass = (rank: number, desc?: string) => {
-    const d = (desc || '').toLowerCase();
-    if (d.includes('champions league') || rank <= 4) {
+  const hasAnyDescription = useMemo(
+    () => standings.some((row) => Boolean(row.description && row.description.trim())),
+    [standings]
+  );
+
+  const zoneSummary = useMemo(() => {
+    const primaryRanks: number[] = [];
+    const secondaryRanks: number[] = [];
+    const relegationRanks: number[] = [];
+
+    for (const row of standings) {
+      const zone = classifyStandingZone(row, leagueId, standings.length, hasAnyDescription);
+      if (zone === 'primary') primaryRanks.push(row.rank);
+      else if (zone === 'secondary') secondaryRanks.push(row.rank);
+      else if (zone === 'relegation') relegationRanks.push(row.rank);
+    }
+
+    return {
+      primaryRange: formatRankRanges(primaryRanks),
+      secondaryRange: formatRankRanges(secondaryRanks),
+      relegationRange: formatRankRanges(relegationRanks),
+    };
+  }, [standings, leagueId, hasAnyDescription]);
+
+  const getRankBadgeClass = (row: StandingRow) => {
+    const zone = classifyStandingZone(row, leagueId, standings.length, hasAnyDescription);
+    if (zone === 'primary') {
       return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/35';
     }
-    if (d.includes('europa') || d.includes('conference') || rank === 5 || rank === 6) {
+    if (zone === 'secondary') {
       return 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/35';
     }
-    if (d.includes('relegation') || (standings.length >= 16 && rank >= standings.length - 2)) {
+    if (zone === 'relegation') {
       return 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/35';
     }
     return 'bg-slate-200/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700/60';
   };
 
+  const legendLabels = getZoneLegendLabels(leagueId, lang);
   const displaySeason = seasonLabel || (season ? String(season) : '');
   const gridColsClass =
     'grid grid-cols-[30px_minmax(0,1fr)_28px_26px_26px_26px_34px_38px] items-center gap-1';
@@ -210,13 +438,13 @@ export function StandingsPanel({
                     delay: idx * 0.025,
                     ease: [0.16, 1, 0.3, 1],
                   }}
+                  title={row.description || undefined}
                   className={`${gridColsClass} px-2 py-1 rounded-xl border border-slate-200/70 dark:border-slate-800/65 bg-slate-50/75 dark:bg-white/[0.025] hover:bg-slate-100/90 dark:hover:bg-white/[0.05] transition-colors min-h-[38px]`}
                 >
                   <div>
                     <span
                       className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] font-mono-tabular font-bold border ${getRankBadgeClass(
-                        row.rank,
-                        row.description
+                        row
                       )}`}
                     >
                       {row.rank}
@@ -267,23 +495,32 @@ export function StandingsPanel({
         )}
       </div>
 
-      {/* Footer legend */}
+      {/* Dynamic Footer Legend tailored to each league's real capacity */}
       {standings.length > 0 && (
-        <div className="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0A0F1A] flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-              {lang === 'ckb' ? 'چامپیۆنزلیگ (1-4)' : 'UCL (1-4)'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="text-sky-600 dark:text-sky-400 font-semibold">
-              {lang === 'ckb' ? 'ئەوروپا (5-6)' : 'UEL (5-6)'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="text-rose-600 dark:text-rose-400 font-semibold">
-              {lang === 'ckb' ? 'دابەزین' : 'Relegation'}
-            </span>
+        <div className="px-3.5 py-1.5 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0A0F1A] flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400 shrink-0">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            {zoneSummary.primaryRange && (
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap">
+                {`${legendLabels.primary} (${zoneSummary.primaryRange})`}
+              </span>
+            )}
+            {zoneSummary.primaryRange && zoneSummary.secondaryRange && (
+              <span aria-hidden="true">·</span>
+            )}
+            {zoneSummary.secondaryRange && (
+              <span className="text-sky-600 dark:text-sky-400 font-semibold whitespace-nowrap">
+                {`${legendLabels.secondary} (${zoneSummary.secondaryRange})`}
+              </span>
+            )}
+            {(zoneSummary.primaryRange || zoneSummary.secondaryRange) &&
+              zoneSummary.relegationRange && <span aria-hidden="true">·</span>}
+            {zoneSummary.relegationRange && (
+              <span className="text-rose-600 dark:text-rose-400 font-semibold whitespace-nowrap">
+                {`${legendLabels.relegation} (${zoneSummary.relegationRange})`}
+              </span>
+            )}
           </div>
-          <span dir="ltr" className="font-mono-tabular text-slate-600 dark:text-slate-400">
+          <span dir="ltr" className="font-mono-tabular text-slate-600 dark:text-slate-400 shrink-0">
             {`${activePage * pageSize + 1}–${Math.min(
               (activePage + 1) * pageSize,
               standings.length

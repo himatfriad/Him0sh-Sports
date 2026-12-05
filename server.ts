@@ -620,6 +620,113 @@ function computeBestTeam(
   };
 }
 
+function getLeagueQualificationFallback(leagueId: number, rank: number, totalTeams: number): string {
+  if (leagueId === 140) {
+    // La Liga (5 UCL spots with European Performance Spot, 6 UEL, 7 UECL, bottom 3 relegation)
+    if (rank <= 5) return 'Champions League';
+    if (rank === 6) return 'Europa League';
+    if (rank === 7) return 'Conference League qualifying';
+    if (totalTeams >= 18 && rank >= totalTeams - 2) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 39 || leagueId === 78 || leagueId === 135) {
+    if (rank <= 4) return 'Champions League';
+    if (rank === 5 || (leagueId !== 39 && rank === 6)) return 'Europa League';
+    if (leagueId !== 39 && rank === 7) return 'Conference League qualifying';
+    if (totalTeams === 18 && rank === 16) return 'Relegation playoff';
+    if (totalTeams >= 16 && rank >= totalTeams - (totalTeams === 18 ? 1 : 2)) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 61) {
+    if (rank <= 3) return 'Champions League';
+    if (rank === 4) return 'Champions League qualifying';
+    if (rank <= 6) return 'Europa League';
+    if (rank === 7) return 'Conference League qualifying';
+    if (totalTeams >= 18 && rank === totalTeams - 2) return 'Relegation playoff';
+    if (totalTeams >= 18 && rank >= totalTeams - 1) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 88) {
+    if (rank <= 2) return 'Champions League';
+    if (rank === 3) return 'Champions League qualifying';
+    if (rank === 4) return 'Europa League qualifying';
+    if (rank === 5) return 'Conference League qualifying';
+    if (totalTeams >= 16 && rank === totalTeams - 2) return 'Relegation playoffs';
+    if (totalTeams >= 16 && rank >= totalTeams - 1) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 94 || leagueId === 203) {
+    if (rank === 1) return 'Champions League';
+    if (rank === 2) return 'Champions League qualifying';
+    if (rank === 3) return 'Europa League qualifying';
+    if (rank === 4) return 'Conference League qualifying';
+    if (leagueId === 94 && totalTeams >= 16 && rank === totalTeams - 2) return 'Relegation playoff';
+    if (totalTeams >= 16 && rank >= totalTeams - (leagueId === 94 ? 1 : 2)) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 333) {
+    if (rank === 1) return 'Champions League qualifying';
+    if (rank === 2 || rank === 3) return 'Conference League qualifying';
+    if (totalTeams >= 14 && (rank === totalTeams - 3 || rank === totalTeams - 2)) return 'Relegation playoff';
+    if (totalTeams >= 14 && rank >= totalTeams - 1) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 179) {
+    if (rank <= 2) return 'Champions League qualifying';
+    if (rank <= 4) return 'Conference League qualifying';
+    if (totalTeams >= 10 && rank === totalTeams - 1) return 'Relegation playoff';
+    if (totalTeams >= 10 && rank === totalTeams) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 307) {
+    // Saudi Pro League: Top 3 AFC Champions League Elite, bottom 3 Relegation
+    if (rank <= 3) return 'AFC Champions League Elite';
+    if (totalTeams >= 16 && rank >= totalTeams - 2) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 542) {
+    // Iraq Stars League: Rank 1 AFC Champions League Elite, 2-3 Regional Cup, bottom 4 Relegation
+    if (rank === 1) return 'AFC Champions League Elite';
+    if (rank <= 3) return 'Arab Club Champions Cup';
+    if (totalTeams >= 18 && rank >= totalTeams - 3) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 2 || leagueId === 3 || leagueId === 848) {
+    if (rank <= 8) return 'Qualifies for round of 16';
+    if (rank <= 24) return 'Knockout phase playoffs';
+    return 'Eliminated';
+  }
+  if (leagueId === 40 || leagueId === 79 || leagueId === 141 || leagueId === 136 || leagueId === 62) {
+    if (rank <= 2) return 'Promotion';
+    if (rank <= 6) return 'Promotion playoffs';
+    if (totalTeams >= 18 && rank >= totalTeams - 2) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 71) {
+    if (rank <= 4) return 'Copa Libertadores';
+    if (rank <= 6) return 'Copa Libertadores qualifiers';
+    if (rank <= 12) return 'Copa Sudamericana';
+    if (totalTeams >= 18 && rank >= totalTeams - 3) return 'Relegation';
+    return '';
+  }
+  if (leagueId === 128) {
+    if (rank <= 3) return 'Copa Libertadores';
+    if (rank <= 9) return 'Copa Sudamericana';
+    return '';
+  }
+  if (leagueId === 262) {
+    if (rank <= 6) return 'Liguilla Quarter-finals';
+    if (rank <= 10) return 'Play-In';
+    return '';
+  }
+  if (leagueId === 253) {
+    if (rank <= 7) return 'Playoffs';
+    if (rank <= 9) return 'Wild Card';
+    return '';
+  }
+  return '';
+}
+
 function parseRssXml(xml: string, sourceName: string): NewsItem[] {
   const items: NewsItem[] = [];
   const itemMatches = xml.matchAll(/<item>([\s\S]*?)<\/item>/gi);
@@ -1655,11 +1762,13 @@ async function fetchIraqStarsLeagueBundle(
 
   // Fallback to 365Scores live standings if Wikipedia standings table was unavailable
   if (standings.length === 0 && Array.isArray(scoresStandingsRes.data?.standings?.[0]?.rows)) {
+    const totalRows = scoresStandingsRes.data.standings[0].rows.length;
     for (const [idx, row] of scoresStandingsRes.data.standings[0].rows.entries()) {
       const teamName = normalizeIraqTeamName(row.competitor?.name || '');
       if (!teamName) continue;
+      const rank = row.position || idx + 1;
       standings.push({
-        rank: row.position || idx + 1,
+        rank,
         teamId: stableHashId(teamName),
         teamName,
         teamLogo: resolveIraqTeamLogo(teamName),
@@ -1672,6 +1781,7 @@ async function fetchIraqStarsLeagueBundle(
         goalDiff: row.ratio ?? (row.for ?? 0) - (row.against ?? 0),
         points: row.points ?? 0,
         form: '',
+        description: getLeagueQualificationFallback(542, rank, totalRows),
       });
     }
   }
@@ -1909,6 +2019,7 @@ async function fetchEspnFallbackBundle(
       standings?: {
         entries?: Array<{
           team?: { id: string; displayName?: string; logos?: Array<{ href?: string }> };
+          note?: { color?: string; description?: string; rank?: number };
           stats?: Array<{ name?: string; value?: number }>;
         }>;
       };
@@ -1949,8 +2060,10 @@ async function fetchEspnFallbackBundle(
       }
     });
     const teamName = entry.team?.displayName || 'Unknown';
+    const rank = statMap.get('rank') || idx + 1;
+    const rawDesc = (entry.note?.description || '').trim();
     standings.push({
-      rank: statMap.get('rank') || idx + 1,
+      rank,
       teamId: Number(entry.team?.id || idx + 1),
       teamName,
       teamLogo:
@@ -1965,6 +2078,7 @@ async function fetchEspnFallbackBundle(
       goalDiff: statMap.get('pointDifferential') || 0,
       points: statMap.get('points') || 0,
       form: '',
+      description: rawDesc || getLeagueQualificationFallback(leagueId, rank, entries.length),
     });
   });
 
