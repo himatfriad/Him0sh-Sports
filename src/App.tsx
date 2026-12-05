@@ -24,6 +24,7 @@ import { RightStatsPanel } from './components/RightStatsPanel.tsx';
 import { BottomBroadcastTicker } from './components/BottomBroadcastTicker.tsx';
 import { LeagueManagerModal } from './components/LeagueManagerModal.tsx';
 import { ChannelWatermark } from './components/ChannelWatermark.tsx';
+import { TopLeagueQueueBox } from './components/TopLeagueQueueBox.tsx';
 import { getContrastTextColor } from './utils/contrast.ts';
 
 const STORAGE_LEAGUES_KEY = 'kurdish_football_broadcast_leagues_v2';
@@ -332,7 +333,7 @@ export default function App() {
           {/* TOP LEAGUE-THEMED BROADCAST HEADER */}
           <header
             dir="ltr"
-            className={`shrink-0 bg-white/95 dark:bg-[#0B101B]/95 border-b transition-colors duration-500 ${
+            className={`relative z-30 shrink-0 bg-white/95 dark:bg-[#0B101B]/95 border-b transition-colors duration-500 ${
               isMobileMode ? 'px-2.5 py-2' : 'px-3.5 py-2'
             }`}
             style={{ borderColor: activeTheme.borderAccent }}
@@ -476,57 +477,25 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* League Rotation Selector Strip */}
-                <nav
-                  dir={settings.lang === 'ckb' ? 'rtl' : 'ltr'}
-                  aria-label="Tracked Leagues"
-                  className="w-full flex items-center gap-1 overflow-x-auto broadcast-scroll pt-1 pb-0.5 border-t border-slate-200 dark:border-slate-800/70"
-                >
-                  {enabledLeagues.map((league, idx) => {
-                    const isActive = idx === safeIndex;
-                    const lTheme = league.theme || activeTheme;
-                    return (
-                      <button
-                        key={league.id}
-                        type="button"
-                        onClick={() => handleSelectLeague(idx)}
-                        className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 overflow-hidden border ${
-                          isActive
-                            ? 'text-slate-900 dark:text-white'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800/60 border-transparent'
-                        }`}
-                        style={
-                          isActive
-                            ? {
-                                backgroundColor: lTheme.surfaceTint,
-                                borderColor: lTheme.borderAccent,
-                              }
-                            : undefined
-                        }
-                      >
-                        <TeamLogo src={league.logo} name={league.nameEn} size="xs" />
-                        <span className="max-w-[115px] truncate">
-                          {settings.lang === 'ckb' ? league.nameKu : league.nameEn}
-                        </span>
-                        {isActive && (
-                          <span
-                            className="absolute bottom-0 inset-x-0 h-[2px] transition-transform duration-1000 ease-linear"
-                            style={{
-                              transform: `scaleX(${progressFraction})`,
-                              transformOrigin: settings.lang === 'ckb' ? 'right' : 'left',
-                              backgroundColor: lTheme.primary,
-                            }}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
+                {/* Single Centered League Queue Box (Mobile) */}
+                <div className="w-full pt-1 border-t border-slate-200 dark:border-slate-800/70">
+                  <TopLeagueQueueBox
+                    leagues={enabledLeagues}
+                    activeIndex={safeIndex}
+                    nextLeague={nextLeague}
+                    activeTheme={activeTheme}
+                    secondsLeft={secondsLeft}
+                    progressFraction={progressFraction}
+                    lang={settings.lang}
+                    onSelectLeague={handleSelectLeague}
+                    compact
+                  />
+                </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3">
                 {/* LEFT GROUP: Top-Left YouTube Logo + Clock & Controls */}
-                <div className="flex items-center gap-2.5 shrink-0">
+                <div className="flex items-center gap-2.5 shrink-0 justify-self-start">
                   <ChannelWatermark theme={activeTheme} />
 
                   <div className="flex items-center shrink-0 gap-2">
@@ -591,56 +560,22 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* RIGHT GROUP: League Rotation Strip + Active League Title (Always Right-Aligned) */}
-                <div className="flex-1 min-w-0 flex items-center justify-end gap-3">
-                  {/* League Rotation Selector Strip */}
-                  <nav
-                    dir={settings.lang === 'ckb' ? 'rtl' : 'ltr'}
-                    aria-label="Tracked Leagues"
-                    className="hidden lg:flex items-center gap-1 overflow-x-auto broadcast-scroll py-0.5 flex-1 min-w-0"
-                  >
-                    {enabledLeagues.map((league, idx) => {
-                      const isActive = idx === safeIndex;
-                      const lTheme = league.theme || activeTheme;
-                      return (
-                        <button
-                          key={league.id}
-                          type="button"
-                          onClick={() => handleSelectLeague(idx)}
-                          className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 overflow-hidden border ${
-                            isActive
-                              ? 'text-slate-900 dark:text-white'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800/60 border-transparent'
-                          }`}
-                          style={
-                            isActive
-                              ? {
-                                  backgroundColor: lTheme.surfaceTint,
-                                  borderColor: lTheme.borderAccent,
-                                }
-                              : undefined
-                          }
-                        >
-                          <TeamLogo src={league.logo} name={league.nameEn} size="xs" />
-                          <span className="max-w-[115px] truncate">
-                            {settings.lang === 'ckb' ? league.nameKu : league.nameEn}
-                          </span>
-                          {isActive && (
-                            <span
-                              className="absolute bottom-0 inset-x-0 h-[2px] transition-transform duration-1000 ease-linear"
-                              style={{
-                                transform: `scaleX(${progressFraction})`,
-                                transformOrigin: settings.lang === 'ckb' ? 'right' : 'left',
-                                backgroundColor: lTheme.primary,
-                              }}
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </nav>
+                {/* TOP-CENTER BOX: Single Centered League Box Showing Next League Entering After 1 Minute */}
+                <div className="justify-self-center order-3 w-full flex justify-center lg:order-none lg:w-auto">
+                  <TopLeagueQueueBox
+                    leagues={enabledLeagues}
+                    activeIndex={safeIndex}
+                    nextLeague={nextLeague}
+                    activeTheme={activeTheme}
+                    secondsLeft={secondsLeft}
+                    progressFraction={progressFraction}
+                    lang={settings.lang}
+                    onSelectLeague={handleSelectLeague}
+                  />
+                </div>
 
-                  {/* Animated Active League Brand & Countdown (Always on the Right) */}
+                {/* RIGHT GROUP: Active League Brand (Always Right-Aligned) */}
+                <div className="min-w-0 flex items-center justify-end justify-self-end">
                   <div
                     dir={settings.lang === 'ckb' ? 'rtl' : 'ltr'}
                     className="min-w-0 shrink-0 overflow-hidden"
@@ -693,13 +628,6 @@ export default function App() {
                               {settings.lang === 'ckb'
                                 ? activeLeague.countryKu
                                 : activeLeague.countryEn}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span>
-                              {settings.lang === 'ckb' ? 'خولی دواتر:' : 'Next:'}{' '}
-                              <strong className="text-slate-800 dark:text-slate-200 font-medium">
-                                {settings.lang === 'ckb' ? nextLeague.nameKu : nextLeague.nameEn}
-                              </strong>
                             </span>
                             <span aria-hidden="true">·</span>
                             <span
