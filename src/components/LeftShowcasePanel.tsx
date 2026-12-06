@@ -417,9 +417,7 @@ export function LeftShowcasePanel({
                         </div>
 
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/80 dark:border-white/60 ring-1 ring-black/10 dark:ring-white/25 flex items-center justify-center shrink-0 p-1 shadow-xs">
-                            <TeamLogo src={row.teamLogo} name={row.teamName} size="md" framed={false} />
-                          </div>
+                          <TeamLogo src={row.teamLogo} name={row.teamName} size="md" />
                           <span className="text-sm xl:text-[15px] font-bold text-slate-900 dark:text-slate-100 truncate leading-normal py-0.5">
                             {row.teamName}
                           </span>
@@ -670,17 +668,12 @@ export function LeftShowcasePanel({
                     }}
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div
-                        className="w-16 h-16 xl:w-20 xl:h-20 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border-2 ring-2 ring-slate-900/10 dark:ring-white/30 p-2 flex items-center justify-center shrink-0 shadow-md"
-                        style={{ borderColor: theme.primary }}
-                      >
-                        <img
-                          src={bestTeam.teamLogo}
-                          alt={bestTeam.teamName}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]"
-                        />
-                      </div>
+                      <img
+                        src={bestTeam.teamLogo}
+                        alt={bestTeam.teamName}
+                        referrerPolicy="no-referrer"
+                        className="w-16 h-16 xl:w-20 xl:h-20 object-contain shrink-0 select-none drop-shadow-[0_0_2px_rgba(15,23,42,0.55)] dark:drop-shadow-[0_0_3px_rgba(255,255,255,0.8)] drop-shadow-[0_3px_6px_rgba(0,0,0,0.3)]"
+                      />
                       <div className="min-w-0">
                         <div className="text-lg xl:text-xl font-extrabold text-slate-900 dark:text-white truncate leading-normal">
                           {bestTeam.teamName}

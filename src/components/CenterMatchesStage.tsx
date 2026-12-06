@@ -202,9 +202,7 @@ export function CenterMatchesStage({
                         : 'border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-[#090E18]'
                     }`}
                   >
-                    <div className="w-11 h-11 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/80 dark:border-white/60 p-1.5 flex items-center justify-center shrink-0">
-                      <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} size="md" framed={false} />
-                    </div>
+                    <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} size="lg" />
                     <div className="flex-1 min-w-0 text-center">
                       <div className="flex items-center justify-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white flex-wrap">
                         <span dir={lang === 'ckb' ? 'rtl' : 'ltr'} className="truncate max-w-[105px]">
@@ -245,9 +243,7 @@ export function CenterMatchesStage({
                         {match.venue || noStadiumLabel}
                       </div>
                     </div>
-                    <div className="w-11 h-11 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/80 dark:border-white/60 p-1.5 flex items-center justify-center shrink-0">
-                      <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} size="md" framed={false} />
-                    </div>
+                    <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} size="lg" />
                   </div>
                 );
               })
@@ -280,9 +276,7 @@ export function CenterMatchesStage({
                   dir="ltr"
                   className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-[#090E18] p-2.5 flex items-center justify-between gap-2"
                 >
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/80 dark:border-white/60 p-1.5 flex items-center justify-center shrink-0">
-                    <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} size="md" framed={false} />
-                  </div>
+                  <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} size="lg" />
                   <div className="flex-1 min-w-0 text-center">
                     <div className="flex items-center justify-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
                       <span dir={lang === 'ckb' ? 'rtl' : 'ltr'} className="truncate max-w-[105px]">
@@ -305,9 +299,7 @@ export function CenterMatchesStage({
                       · {dayName}
                     </div>
                   </div>
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/80 dark:border-white/60 p-1.5 flex items-center justify-center shrink-0">
-                    <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} size="md" framed={false} />
-                  </div>
+                  <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} size="lg" />
                 </div>
               );
             })}
@@ -502,23 +494,14 @@ export function CenterMatchesStage({
                         : 'border-slate-200/90 dark:border-slate-800/85 bg-white/85 dark:bg-[#0D1422]/85'
                     }`}
                   >
-                    {/* LEFT HOME TEAM: LARGE CIRCULAR CREST + LARGE HOME TEAM NAME */}
+                    {/* LEFT HOME TEAM: TRANSPARENT CREST + LARGE HOME TEAM NAME */}
                     <div className="flex items-center gap-3.5 xl:gap-5 min-w-0">
-                      <div
-                        className="w-20 h-20 xl:w-24 xl:h-24 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border-2 ring-2 ring-slate-900/10 dark:ring-white/30 p-3 flex items-center justify-center shrink-0 shadow-md"
-                        style={{
-                          borderColor: isLiveMatch
-                            ? 'rgba(239, 68, 68, 0.75)'
-                            : theme.primary,
-                        }}
-                      >
-                        <img
-                          src={match.homeTeam.logo}
-                          alt={match.homeTeam.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain select-none drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]"
-                        />
-                      </div>
+                      <img
+                        src={match.homeTeam.logo}
+                        alt={match.homeTeam.name}
+                        referrerPolicy="no-referrer"
+                        className="w-20 h-20 xl:w-24 xl:h-24 object-contain shrink-0 select-none drop-shadow-[0_0_2px_rgba(15,23,42,0.55)] dark:drop-shadow-[0_0_3px_rgba(255,255,255,0.8)] drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]"
+                      />
 
                       <span
                         dir={lang === 'ckb' ? 'rtl' : 'ltr'}
@@ -627,21 +610,12 @@ export function CenterMatchesStage({
                         {match.awayTeam.name}
                       </span>
 
-                      <div
-                        className="w-20 h-20 xl:w-24 xl:h-24 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border-2 ring-2 ring-slate-900/10 dark:ring-white/30 p-3 flex items-center justify-center shrink-0 shadow-md"
-                        style={{
-                          borderColor: isLiveMatch
-                            ? 'rgba(239, 68, 68, 0.75)'
-                            : theme.primary,
-                        }}
-                      >
-                        <img
-                          src={match.awayTeam.logo}
-                          alt={match.awayTeam.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain select-none drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]"
-                        />
-                      </div>
+                      <img
+                        src={match.awayTeam.logo}
+                        alt={match.awayTeam.name}
+                        referrerPolicy="no-referrer"
+                        className="w-20 h-20 xl:w-24 xl:h-24 object-contain shrink-0 select-none drop-shadow-[0_0_2px_rgba(15,23,42,0.55)] dark:drop-shadow-[0_0_3px_rgba(255,255,255,0.8)] drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]"
+                      />
                     </div>
                   </motion.div>
                 );

@@ -15,17 +15,9 @@ const SIZE_CLASSES: Record<NonNullable<TeamLogoProps['size']>, string> = {
   lg: 'w-11 h-11',
 };
 
-const PADDING_CLASSES: Record<NonNullable<TeamLogoProps['size']>, string> = {
-  xs: 'p-0.5',
-  sm: 'p-0.5',
-  md: 'p-1',
-  lg: 'p-1.5',
-};
-
-export function TeamLogo({ src, name, size = 'sm', framed = true }: TeamLogoProps) {
+export function TeamLogo({ src, name, size = 'sm' }: TeamLogoProps) {
   const [failed, setFailed] = useState(false);
   const sizeClass = SIZE_CLASSES[size];
-  const paddingClass = PADDING_CLASSES[size];
 
   useEffect(() => {
     setFailed(false);
@@ -34,37 +26,23 @@ export function TeamLogo({ src, name, size = 'sm', framed = true }: TeamLogoProp
   if (!src || failed) {
     return (
       <span
-        className={`${sizeClass} inline-flex items-center justify-center rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 shrink-0`}
+        className={`${sizeClass} inline-flex items-center justify-center text-slate-400 dark:text-slate-500 shrink-0`}
         title={name}
         aria-label={name}
       >
-        <Shield className="w-3/5 h-3/5 opacity-80" />
+        <Shield className="w-4/5 h-4/5 opacity-75" />
       </span>
     );
   }
 
-  const imgEl = (
+  return (
     <img
       src={src}
       alt={name}
       referrerPolicy="no-referrer"
       loading="lazy"
       onError={() => setFailed(true)}
-      className={`${
-        framed ? 'w-full h-full' : sizeClass
-      } object-contain shrink-0 select-none drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]`}
+      className={`${sizeClass} object-contain shrink-0 select-none drop-shadow-[0_0_1.5px_rgba(15,23,42,0.55)] dark:drop-shadow-[0_0_2.5px_rgba(255,255,255,0.78)] drop-shadow-[0_2px_4px_rgba(0,0,0,0.28)]`}
     />
-  );
-
-  if (!framed) {
-    return imgEl;
-  }
-
-  return (
-    <span
-      className={`${sizeClass} ${paddingClass} rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/75 dark:border-white/55 ring-1 ring-slate-900/10 dark:ring-white/25 inline-flex items-center justify-center shrink-0 shadow-2xs`}
-    >
-      {imgEl}
-    </span>
   );
 }

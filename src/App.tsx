@@ -490,12 +490,9 @@ export default function App() {
                             initial={{ scale: 0.85, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             transition={{ duration: 0.28 }}
-                            className="p-1.5 rounded-xl border-2 bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 ring-1 ring-black/10 dark:ring-white/30 shrink-0 transition-colors duration-500"
-                            style={{
-                              borderColor: activeTheme.primary,
-                            }}
+                            className="shrink-0"
                           >
-                            <TeamLogo src={activeLeague.logo} name={activeLeague.nameEn} size="md" framed={false} />
+                            <TeamLogo src={activeLeague.logo} name={activeLeague.nameEn} size="lg" />
                           </motion.div>
                           <div className="min-w-0 text-right">
                             <div
@@ -715,21 +712,16 @@ export default function App() {
                           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                           className="flex items-center gap-4 min-w-0 flex-1"
                         >
-                          {/* Large Framed League Logo */}
-                          <motion.div
+                          {/* Borderless Transparent Active League Logo */}
+                          <motion.img
                             initial={{ scale: 0.85, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             transition={{ duration: 0.3 }}
-                            className="w-16 h-16 xl:w-20 xl:h-20 rounded-2xl border-2 bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 ring-2 ring-slate-900/10 dark:ring-white/35 p-2.5 flex items-center justify-center shrink-0 shadow-md"
-                            style={{ borderColor: activeTheme.primary }}
-                          >
-                            <img
-                              src={activeLeague.logo}
-                              alt={activeLeague.nameEn}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-contain select-none drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]"
-                            />
-                          </motion.div>
+                            src={activeLeague.logo}
+                            alt={activeLeague.nameEn}
+                            referrerPolicy="no-referrer"
+                            className="w-16 h-16 xl:w-20 xl:h-20 object-contain shrink-0 select-none drop-shadow-[0_0_2px_rgba(15,23,42,0.55)] dark:drop-shadow-[0_0_3px_rgba(255,255,255,0.85)] drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]"
+                          />
 
                           {/* Huge League Title + Next League Countdown Strip Underneath */}
                           <div className="min-w-0 flex-1">
@@ -743,14 +735,12 @@ export default function App() {
                               title={settings.lang === 'ckb' ? 'گۆڕین بۆ خولی دواتر' : 'Switch to next league'}
                               className="mt-1.5 inline-flex items-center gap-2 text-xs xl:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors max-w-full cursor-pointer"
                             >
-                              <div className="w-7 h-7 rounded-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-200 dark:to-slate-300 border border-slate-400/80 dark:border-white/60 ring-1 ring-black/10 dark:ring-white/25 p-1 flex items-center justify-center shrink-0 shadow-2xs">
-                                <img
-                                  src={nextLeague.logo}
-                                  alt={nextLeague.nameEn}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-full object-contain drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.45)]"
-                                />
-                              </div>
+                              <img
+                                src={nextLeague.logo}
+                                alt={nextLeague.nameEn}
+                                referrerPolicy="no-referrer"
+                                className="w-6 h-6 object-contain shrink-0 select-none drop-shadow-[0_0_1.5px_rgba(15,23,42,0.55)] dark:drop-shadow-[0_0_2px_rgba(255,255,255,0.8)]"
+                              />
                               <span className="truncate">
                                 {settings.lang === 'ckb'
                                   ? `خولی دوواتر ( ${nextLeague.nameKu} ) پاش ${secondsLeft} چرکەی دی`
